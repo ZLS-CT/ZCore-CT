@@ -1,6 +1,6 @@
 {
     "name": "ZCore",
-    "description": "Utility module. Supports 1.8.9, 1.21.x, and 26.x.",
+    "description": "Utility module.",
     "author": "Zephy (Nvidia2080Ti)",
     "requires": [
         "ZRequest"

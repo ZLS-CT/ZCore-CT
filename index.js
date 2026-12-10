@@ -8,34 +8,64 @@ export const GetJavaClass = (className) => {
 }
 
 const JavaString = GetJavaClass("java.lang.String")
-const ForgeLoader = GetJavaClass("net.minecraftforge.fml.loading.FMLLoader")
 
 const mc = Client.getMinecraft()
+
 export const defaultHeaders = {
     "User-Agent": "Mozilla/5.0 (ZJS)",
     "Content-Type": "application/json",
 }
-const HYPIXEL_REGEX = /^(?:[\w-]+\.)?(hypixel\.net)$/
 const usernameToUUIDLink = "https://api.mojang.com/users/profiles/minecraft"
 const uuidToUsernameLink = "https://sessionserver.mojang.com/session/minecraft/profile"
 
 let renderItemTooltipTrigger = null
-const zstate = ZCoreCore.jvmObject("zcore.state", () => ({ onHypixel: false, isLoaded: false }))
+let _isLoaded = false
 
 export const versionToInt = (version) => ZCoreCore.versionToInt(version)
 export const gameVersionString = ZCoreCore.gameVersionString
 export const gameVersion = ZCoreCore.gameVersion
-export const isLegacy = ZCoreCore.isLegacy
-export const modulesFolder = (isLegacy) ? Config.modulesFolder : ZCoreCore.isZJS ? ZJS.MODULES_FOLDER_PATH : ChatTriggers.MODULES_FOLDER
+export const modulesFolder = ZJS.MODULES_FOLDER_PATH
 export const modulesFolderPath = modulesFolder.toString()
-export const gameDirectory = (isLegacy) ? `../../../${modulesFolderPath}` : FabricLoader.getInstance().getGameDir()
+export const gameDirectory = FabricLoader.getInstance().getGameDir()
 export const gameDirectoryPath = gameDirectory.toString()
-export const modsFolder = (isLegacy) ? `${gameDirectoryPath}/mods` : gameDirectory.resolve("mods")
+export const modsFolder = gameDirectory.resolve("mods")
 export const modsFolderPath = modsFolder.toString()
-export const configFolder = (isLegacy) ? `${gameDirectory}/config` : FabricLoader.getInstance().getConfigDir()
+export const configFolder = FabricLoader.getInstance().getConfigDir()
 export const configFolderPath = configFolder.toString()
-export const isZJS = ZCoreCore.isZJS
-export const isFork = ZCoreCore.isFork
+
+const javaListToArray = (list) => {
+    const result = []
+    for (let i = 0; i < list.size(); i++) {
+        result.push(list.get(i))
+    }
+    return result
+}
+
+const javaToJS = (value) => {
+    if (value == null || typeof value !== "object") return value
+    if (value instanceof java.util.Map) {
+        const obj = {}
+        const it = value.entrySet().iterator()
+        while (it.hasNext()) {
+            const entry = it.next()
+            obj[entry.getKey()] = javaToJS(entry.getValue())
+        }
+        return obj
+    }
+    if (value instanceof java.util.List) {
+        const arr = []
+        for (let i = 0; i < value.size(); i++) {
+            arr.push(javaToJS(value.get(i)))
+        }
+        return arr
+    }
+    return value
+}
+
+export const GetZCoreKt = () => ZCoreKt
+export const GetZItemUtilsKt = () => ZItemUtils
+export const GetZTextUtilsKt = () => ZTextUtils
+export const GetZFormatUtilsKt = () => ZFormatUtils
 
 function rejectJavaObjects(key, value) {
     if (value && typeof value == "object" && value.getClass != undefined) {
@@ -52,16 +82,7 @@ export const safeStringify = (obj) => {
 }
 
 export const PrettyNumber = (number, floor = false, decimalPlaces = 0) => {
-    if (floor) {
-        return PrettyNumber(Math.floor(number), decimalPlaces)
-    }
-
-    const roundedNumber = Number(number).toFixed(decimalPlaces)
-
-    let parts = roundedNumber.split(".")
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-
-    return parts.length > 1 ? parts.join(".") : parts[0]
+    return `${ZFormatUtils.prettyNumber(Number(number), !!floor, decimalPlaces | 0)}`
 }
 
 const dividerColorList = ["&c", "&6", "&e", "&a", "&b", "&a", "&e", "&6", "&c"]
@@ -117,72 +138,34 @@ export const fixElementaText = (str="") => str.replace("&", "§")
 export const GetMapItemFromIndex = (map, index) => { return map.get(Array.from(map.keys())[index]) }
 
 export const romanToDecimal = (s) => {
-    s = s.toUpperCase()
-    value = 0
-    for (let i = 0; i < s.length; i += 1) {
-        romanValues[s[i]] < romanValues[s[i + 1]] ? value -= romanValues[s[i]] : value += romanValues[s[i]]
-    }
-    return value
+    return ZFormatUtils.romanToDecimal(`${s}`)
 }
 export const decimalToRoman = (num) => {
-    let result = ""
-    Object.entries(romanValues).forEach(([letter, n]) => {
-        result += letter.repeat(Math.floor(num / n))
-        num %= n
-    })
-    return result
+    return `${ZFormatUtils.decimalToRoman(num | 0)}`
 }
 
 export const gzipDecompress = (byteArray) => {
-    const input = new ByteArrayInputStream(byteArray)
-    const gz = new GZIPInputStream(input)
-    const out = new ByteArrayOutputStream()
-    const buffer = JavaArray.newInstance(Byte.TYPE, 4096)
-    let n
-    while ((n = gz.read(buffer)) != -1) {
-        out.write(buffer, 0, n)
-    }
-    gz.close()
-    out.close()
-    return new JavaString(out.toByteArray(), "UTF-8")
+    return ZCoreKt.gzipDecompress(byteArray)
 }
 
 export const deflateDecompress = (base64String) => {
-    let compressedBytes = Base64.getDecoder().decode(base64String)
-    let inflater = new Inflater()
-    inflater.setInput(compressedBytes)
-
-    let outStream = new ByteArrayOutputStream(compressedBytes.length * 3)
-    let buffer = JavaArray.newInstance(Byte.TYPE, 4096)
-
-    while (!inflater.finished()) {
-        let count = inflater.inflate(buffer)
-        if (count == 0 && inflater.needsInput()) {
-            break
-        }
-        outStream.write(buffer, 0, count)
-    }
-    inflater.end()
-    return JSON.parse(new JavaString(outStream.toByteArray(), "UTF-8").toString())
+    return JSON.parse(ZCoreKt.deflateDecompress(`${base64String}`))
 }
 
 export const base64Decode = (str, loop = 1) => {
-    for (let i = 0; i < loop; i++) {
-        str = new JavaString(Base64.getDecoder().decode(str)).toString()
-    }
-    return str
+    return String(ZCoreKt.base64Decode(String(str), loop | 0))
 }
 export const base64Encode = (str) => {
-    return Base64.getEncoder().encodeToString(new JavaString(str).getBytes())
+    return String(ZCoreKt.base64Encode(String(str)))
 }
 export const numberToByte = (n) => {
-    return n > 127 ? n - 256 : n
+    return ZCoreKt.numberToByte(n | 0)
 }
 export const stringToBytes = (str) => {
-    return new JavaString(str).getBytes("UTF-8")
+    return ZCoreKt.stringToBytes(`${str}`)
 }
 export const bytesToString = (bytes, offset, length) => {
-    return new JavaString(bytes, offset, length, "UTF-8").toString()
+    return `${ZCoreKt.bytesToString(bytes, offset | 0, length | 0)}`
 }
 
 export const ReturnZeroIfNaN = (oldNumber) => {
@@ -216,40 +199,19 @@ export const TimestampFormat = (timestamp) => {
 }
 // Month Day Hour:Minute PM/AM
 export const DateFormat = (date) => {
-    const isPM = date.getHours() >= 12
-
-    let hours = date.getHours() % 12
-    hours = hours == 0 ? 12 : hours
-
-    let monthIndex = date.getMonth()
-    let day = date.getDate()
-    let year = date.getFullYear()
-    let minutes = date.getMinutes().toString().padStart(2, "0")
-
-    return `${shortMonths[monthIndex]}. ${day}, ${year}, ${hours}:${minutes} ${isPM  ? "PM" : "AM"}`
+    return `${ZFormatUtils.formatDate(date.getTime())}`
 }
 
 export const getOpenedInventory = () => {
-    if (isLegacy) {
-        return Player.getPlayer()?.field_71070_bA?.func_85151_d/*getLowerChestInventory*/() || null
-    }
-    if (isZJS) {
-        return ZPlayer.getContainer() || null
-    }
-    return CTPlayer.getContainer() || null
+    return ZPlayer.getContainer() || null
 }
 export const getOpenedInventoryName = () => {
-    if (isLegacy) {
-        return Player.getPlayer()?.field_71070_bA?.func_85151_d/*getLowerChestInventory*/()?.func_70005_c_/*getName*/() || null
-    }
-    return Client.currentGui.get()?.title?.getString() || null
+    const name = ZCoreKt.getOpenedInventoryName()
+    return name == null ? null : `${name}`
 }
 export const getItemStackInSlot = (slot, inventory = null) => {
     if (inventory == null) {
         inventory = getOpenedInventory()
-    }
-    if (isLegacy) {
-        return inventory?.func_70301_a/*getStackInSlot*/(slot) || null
     }
     return inventory?.getStackInSlot(slot)?.mcValue || null
 }
@@ -279,47 +241,11 @@ export const TimeStringToSeconds = (timeString) => {
 }
 
 export const UncompactNumber = (abbrNumber) => {
-    const abbrev = abbrNumber.slice(-1)
-    const numberStr = abbrNumber.slice(0, -1)
-
-    let multiplier = 1
-    switch (abbrev) {
-        case "k":
-            multiplier = 1000
-            break
-        case "m":
-            multiplier = 1000000
-            break
-        case "b":
-            multiplier = 1000000000
-            break
-        case "t":
-            multiplier = 1000000000000
-            break
-    }
-    return (multiplier == 1) ? parseFloat(abbrNumber) : parseFloat(numberStr) * multiplier
+    return ZFormatUtils.uncompactNumber(`${abbrNumber}`)
 }
 
-const SI_SYMBOL = ["", "k", "M", "B", "T", "P", "E"]
 export const CompactNumber = (number) => {
-    const tier = Math.log10(Math.abs(number)) / 3 | 0
-
-    if (tier == 0) return number
-
-    const suffix = SI_SYMBOL[tier]
-    const scale = Math.pow(10, tier * 3)
-
-    let scaled = number / scale
-    let i = 2
-    let scaledF = scaled.toFixed(i)
-    let lengthF = scaledF.length
-    while (scaledF.substring(lengthF, lengthF - 1) == "0") {
-        i--
-        scaledF = scaled.toFixed(i)
-        lengthF = scaledF.length
-        if (i == 0) break
-    }
-    return scaled.toFixed(i) + suffix
+    return `${ZFormatUtils.compactNumber(Number(number))}`
 }
 
 // xh xm xs
@@ -362,16 +288,7 @@ export const returnCenteredTextSpaces = (text) => {
 }
 
 export const TitleCase = (newMessage) => {
-    let finalMessage = ""
-    newMessage.split(" ").forEach((part) => {
-        finalMessage = finalMessage + part.toLowerCase().split("")[0].toUpperCase() + part.substring(1) + " "
-    })
-    finalMessage = finalMessage.substring(0, finalMessage.length - 1)
-
-    if (finalMessage != null) {
-        return finalMessage
-    }
-    return newMessage
+    return String(ZFormatUtils.titleCase(String(newMessage)))
 }
 
 export const AlternatingCase = (text, firstCharacterUpperCase = true) => {
@@ -411,50 +328,11 @@ export const rarityToColor = (rarity) => {
 }
 
 export const isOnHypixel = () => {
-    return zstate.onHypixel
+    return ZCoreKt.isOnHypixel()
 }
 export const isOnSkyblock = () => {
-    const scoreBoard = ChatLib.removeFormatting(Scoreboard.getTitle()).toLowerCase()
-    return isOnHypixel() && (scoreBoard.includes("skiblock") || scoreBoard.includes("skyblock"))
+    return ZCoreKt.isOnSkyblock()
 }
-
-const romanValues = {
-    "I": 1,
-    "V": 5,
-    "X": 10,
-    "L": 50,
-    "C": 100,
-    "D": 500,
-    "M": 1000
-}
-const months = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December"
-]
-const shortMonths = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec"
-]
 
 export const colorArray = [
     {"ColorName": "red", "ColorList": [255, 0, 0], "ColorCode": "§c", "RenderColor": ZRenderLib.RED},
@@ -538,117 +416,29 @@ export const GetFormattedStringOrTextComponent = (value) => {
 }
 
 export const GetUnformattedScoreboardLines = () => {
-    let lines = []
-    if (isLegacy) {
-        Scoreboard.getLines(false).map(line => line?.getName()?.removeFormatting()?.replace(/(?!✌)[^\u0000-\u007F]/g, ""))?.forEach(line => {
-            line = ChatLib.removeFormatting(line).trim()
-            lines.push(line)
-        })
-        return lines
-    }
-    Scoreboard.getLines(false).map(line => ChatLib.removeFormatting(line?.getName()?.formattedText).trim().replace(/(?!✌)[^\u0000-\u007F]/g, ""))?.forEach(line => {
-        lines.push(line)
-    })
-    return lines
+    return javaListToArray(ZCoreKt.getUnformattedScoreboardLines()).map(line => `${line}`)
 }
 
 export const CheckIfOnIslandFromScoreboardLines = (scoreboardLines, islandName) => {
     if (isNullOrUndefined(scoreboardLines)) return false
-
-    for (let i = 0; i < scoreboardLines.length; i++) {
-        if (scoreboardLines[i].includes(islandName)) return true
-    }
-    return false
+    return ZCoreKt.checkIfOnIslandFromScoreboardLines(scoreboardLines, `${islandName}`)
 }
 
 export const CheckIfOnIsland = (islandName) => {
-    const scoreboardLines = GetUnformattedScoreboardLines()
-    return CheckIfOnIslandFromScoreboardLines(scoreboardLines, islandName)
+    return ZCoreKt.checkIfOnIsland(`${islandName}`)
 }
 
 export const GetServerPlayerList = () => {
-    const playerList = []
-
-    const NetHandlerPlayClient = Client.getConnection()
-    if (isLegacy) {
-        const scoreboard = Scoreboard.getScoreboard()
-        const teams = scoreboard?.func_96525_g/*getTeams*/()
-        if (isNullOrUndefined(teams)) return []
-
-        teams.forEach(team => {
-            let players = team.func_96670_d/*getMembershipCollection*/()
-            players.forEach(player => {
-                let networkPlayerInfo = NetHandlerPlayClient.func_175104_a/*getPlayerInfo*/(player)
-                if (isNullOrUndefined(networkPlayerInfo)) return
-
-                let playerMP = new PlayerMP(new RemotePlayer(World.getWorld(), networkPlayerInfo.func_178845_a/*getGameProfile*/()))
-                if (isNullOrUndefined(playerMP)) return
-
-                let formattedName = playerMP.getDisplayName().getText().trim()
-                let playerUUID = NormalizePlayerUUID(playerMP.getUUID().toString())
-
-                playerList.push({
-                    playerObject: playerMP,
-                    uuid: playerUUID,
-                    usernameAndRank: formattedName,
-                })
-            })
-        })
-        return playerList
-    }
-    let scoreboard = Scoreboard.getScoreboard()
-    let teams = scoreboard?.getPlayerTeams()
-    if (isNullOrUndefined(teams)) return []
-
-    teams.forEach(team => {
-        let players = team.getPlayers()
-        players.forEach(player => {
-            let networkPlayerInfo = NetHandlerPlayClient.getPlayerInfo(player)
-            if (isNullOrUndefined(networkPlayerInfo)) return
-
-            let teamPrefix = new TextComponent(team.getPlayerPrefix() || "")
-            let teamSuffix = new TextComponent(team.getPlayerSuffix() || "")
-            let playerName = ""
-            let playerUUID = ""
-            if (gameVersion <= 12108) {
-                playerName = networkPlayerInfo.profile.getName()
-                playerUUID = networkPlayerInfo.profile.getId().toString()
-            } else {
-                playerName = networkPlayerInfo.profile.name()
-                playerUUID = networkPlayerInfo.profile.id().toString()
-            }
-            let displayName = null
-            let teamColor = ""
-            if (isZJS) {
-                teamColor = new ZTeam(team).getTextColor()
-            } else {
-                teamColor = new CTTeam(team).getTextColor()
-            }
-            if (teamColor != null) {
-                displayName = new TextComponent({
-                    text: playerName,
-                    color: teamColor,
-                })
-            } else {
-                displayName = new TextComponent(playerName)
-            }
-
-            let playerMP = new PlayerMP(new RemotePlayer(World.toMC(), networkPlayerInfo.profile))
-            let formattedName = teamPrefix.withText(displayName).withText(teamSuffix)
-
-            playerList.push({
-                playerObject: playerMP,
-                uuid: NormalizePlayerUUID(playerUUID),
-                username: displayName.unformattedText,
-                usernameAndRank: formattedName.formattedText,
-            })
-        })
-    })
-    return playerList
+    return javaListToArray(ZCoreKt.getServerPlayerList()).map(entry => ({
+        playerObject: new PlayerMP(entry.remotePlayer),
+        uuid: `${entry.uuid}`,
+        username: `${entry.username}`,
+        usernameAndRank: `${entry.usernameAndRank}`,
+    }))
 }
 
 export const NormalizePlayerUUID = (playerUUID) => {
-    return playerUUID.toString().replaceAll("-", "").toLowerCase()
+    return `${ZCoreKt.normalizePlayerUUID(playerUUID)}`
 }
 
 export const TryReplace = (original, textToReplace, newText, exactOnly = false) => {
@@ -816,13 +606,10 @@ export const GetClassName = (classObject) => {
 }
 
 export const getCustomNBT = (itemStack) => {
-    return ((gameVersion <= 12108) ?
-        itemStack.get(DataComponents.CUSTOM_DATA)?.nbt :
-        itemStack.get(DataComponents.CUSTOM_DATA)?.copyTag()
-    ) || null
+    return ZItemUtils.getCustomNBT(itemStack)
 }
 export const setCustomNBT = (itemStack, nbtData) => {
-    itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(nbtData))
+    ZItemUtils.setCustomData(itemStack, nbtData)
 }
 export const getTag = (nbtCompound, type, key) => {
     if (type == "byte") {
@@ -853,48 +640,24 @@ export const getTag = (nbtCompound, type, key) => {
     return null
 }
 export const tagContainsKey = (nbtCompound, key, type = null) => {
-    if (isLegacy) {
-        if (type != null) {
-            return nbtCompound.func_150297_b/*hasKey*/(key, type)
-        }
-        return nbtCompound.func_74764_b/*hasKey*/(key)
-    }
     return nbtCompound.contains(key)
 }
 export const getTagList = (nbtCompound, key, type) => {
-    if (isLegacy) {
-        return nbtCompound.func_150295_c/*getTagList*/(key, type)
-    }
     return nbtCompound.getList(key).orElse(null)
 }
 export const getTagListCount = (nbtCompound) => {
-    if (isLegacy) {
-        return nbtCompound.func_74745_c/*tagCount*/()
-    }
     return nbtCompound.size()
 }
 export const getTagListKeys = (nbtCompound) => {
-    if (isLegacy) {
-        return nbtCompound.func_150296_c/*getKeySet*/()
-    }
     return nbtCompound.keySet()
 }
 export const getTagListEntries = (nbtCompound) => {
-    if (isLegacy) {
-        throw new Error("getTagListEntries is not supported in legacy mode")
-    }
     return nbtCompound.entrySet()
 }
 export const getStringTagAt = (nbtCompound, index) => {
-    if (isLegacy) {
-        return nbtCompound.func_150307_f/*getStringTagAt*/(index)
-    }
     return nbtCompound.getString(index).orElse(null)
 }
 export const getCompoundTagAt = (nbtCompound, index) => {
-    if (isLegacy) {
-        return nbtCompound.func_150305_b/*getCompoundTagAt*/(index)
-    }
     return nbtCompound.getCompound(index).orElse(null)
 }
 
@@ -902,21 +665,12 @@ export const getByteTag = (nbtCompound, key) => {
     return nbtCompound.getByte(key).orElse(null)
 }
 export const getShortTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74765_d/*getShort*/(key)
-    }
     return nbtCompound.getShort(key).orElse(null)
 }
 export const getIntTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74762_e/*getInt*/(key)
-    }
     return nbtCompound.getInt(key).orElse(null)
 }
 export const getLongTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74763_f/*getLong*/(key)
-    }
     return nbtCompound.getLong(key).orElse(null)
 }
 export const getFloatTag = (nbtCompound, key) => {
@@ -926,15 +680,9 @@ export const getDoubleTag = (nbtCompound, key) => {
     return nbtCompound.getDouble(key).orElse(null)
 }
 export const getStringTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74779_i/*getString*/(key)
-    }
     return nbtCompound.getString(key).orElse(null)
 }
 export const getByteArrayTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74770_j/*getByteArray*/(key)
-    }
     return nbtCompound.getByteArray(key).orElse(null)
 }
 export const getIntArrayTag = (nbtCompound, key) => {
@@ -944,15 +692,9 @@ export const getLongArrayTag = (nbtCompound, key) => {
     return nbtCompound.getLongArray(key).orElse(null)
 }
 export const getBooleanTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74767_n/*getBoolean*/(key)
-    }
     return nbtCompound.getBoolean(key).orElse(null)
 }
 export const getCompoundTagTag = (nbtCompound, key) => {
-    if (isLegacy) {
-        return nbtCompound.func_74775_l/*getCompoundTag*/(key)
-    }
     return nbtCompound.get(key)
 }
 
@@ -1035,305 +777,54 @@ export const removeTag = (nbtCompound, key) => {
     return nbtCompound.remove(key)
 }
 
+const ktTextToString = (text, formatted) => `${ZTextUtils.getText(text, !!formatted)}`
+
 export const getItemStackName = (itemStack, formatted = true) => {
-    if (isLegacy) {
-        let name = itemStack.func_82833_r/*getDisplayName*/()
-        return (formatted) ? name : ChatLib.removeFormatting(name).toLowerCase()
-    }
-    let name = new TextComponent(itemStack.getHoverName())
-    return (formatted) ? name.formattedText : name.unformattedText.toLowerCase()
+    return ktTextToString(ZItemUtils.getItemStackName(itemStack), formatted)
 }
 export const setItemStackName = (itemStack, name) => {
-    if (isLegacy) {
-        itemStack.func_151001_c/*setStackDisplayName*/(name)
-        return
-    }
-    itemStack.set(DataComponents.CUSTOM_NAME, new TextComponent(name))
+    ZItemUtils.setItemStackName(itemStack, name)
 }
 export const getItemStackLore = (itemStack, formatted = true) => {
-    if (isLegacy) {
-        const loreLines = []
-        const itemLore = getCustomDataNBT(itemStack).func_74775_l("display").func_150295_c("Lore", 8)
-        const loreCount = getTagListCount(itemLore)
-        for (let i = 0; i < loreCount; i++) {
-            let loreLine = getStringTagAt(itemLore, i)
-            if (!formatted) {
-                loreLine = ChatLib.removeFormatting(loreLine).toLowerCase()
-            }
-            loreLines.push(loreLine)
-        }
-        return loreLines
-    }
-    const loreComponent = itemStack.get(DataComponents.LORE)
-    return new ArrayList(loreComponent?.lines() || []).map(line => {
-        if (formatted) {
-            return new TextComponent(line).formattedText
-        }
-        return new TextComponent(line).unformattedText.toLowerCase()
-    })
+    return javaListToArray(ZItemUtils.getItemStackLore(itemStack)).map(line => ktTextToString(line, formatted))
 }
 export const getCustomDataNBT = (item) => {
-    const itemStack = getItemStack(item)
-    if (isLegacy) {
-        return legacyGetOrCreateCustomNBT(itemStack)
-    }
-    const customDataComponent = itemStack.get(DataComponents.CUSTOM_DATA)
-
-    if (customDataComponent) {
-        return ((gameVersion <= 12108) ?
-            customDataComponent.nbt :
-            customDataComponent.copyTag()
-        ) || null
-    }
-    return ((gameVersion <= 12108) ?
-        CustomData.DEFAULT.nbt.copy() :
-        CustomData.EMPTY.copyTag()
-    ) || null
-}
-
-export const legacyGetOrCreateCustomNBT = (itemStack) => {
-    let nbt = itemStack.func_77978_p()
-    if (nbt == null) {
-        nbt = new net.minecraft.nbt.NBTTagCompound()
-        itemStack.func_77982_d(nbt)
-    }
-    return nbt
+    return ZItemUtils.getCustomData(item)
 }
 
 export const getLeatherArmorColorInt = (itemStack) => {
-    if (isLegacy) {
-        throw new Error("getLeatherArmorColorInt is not supported in legacy mode")
-    }
-    const dyedComponent = itemStack.get(DataComponents.DYED_COLOR)
-    return (dyedComponent != null) ? dyedComponent.rgb() : null
+    return ZItemUtils.getLeatherArmorColorInt(itemStack)
 }
 
 export const isLeatherArmorType = (itemType) => {
-    return leatherArmorNames.has(itemType)
+    return ZItemUtils.isLeatherArmorType(itemType == null ? null : `${itemType}`)
 }
 export const isLeatherArmor = (itemStack) => {
-    if (isLegacy) {
-        const itemStack = getItemStack(itemStack)
-        const registryName = itemStack.func_77973_b().registryName
-        return (
-            registryName == "minecraft:leather_helmet" ||
-            registryName == "minecraft:leather_chestplate" ||
-            registryName == "minecraft:leather_leggings" ||
-            registryName == "minecraft:leather_boots"
-        )
-    }
-
-    const item = itemStack.getItem()
-    return (
-        item == Items.LEATHER_HELMET ||
-        item == Items.LEATHER_CHESTPLATE ||
-        item == Items.LEATHER_LEGGINGS ||
-        item == Items.LEATHER_BOOTS
-    )
+    return ZItemUtils.isLeatherArmor(itemStack)
 }
 export const getItemStackNBTObject = (itemStack) => {
-    if (itemStack == null) return null
-    if (!isLegacy && itemStack.isEmpty()) return null
-    let finalObject = {}
-    let itemID = null
-    let customNBT = null
-    let loreLines = []
-    let itemName = null
-    let dyedColorInt = null
-
-    if (isLegacy) {
-        return convertNBTToNBTObject(getCustomDataNBT(itemStack))
-    }
-    itemID = getItemStackRegistryName(itemStack)
-
-    customNBT = ((gameVersion <= 12108) ?
-        itemStack.get(DataComponents.CUSTOM_DATA)?.nbt :
-        itemStack.get(DataComponents.CUSTOM_DATA)?.copyTag()
-    ) || null
-
-    const loreComponent = itemStack.get(DataComponents.LORE)
-    loreLines = new ArrayList(loreComponent?.lines() || []).map(line => {
-        return new TextComponent(line).formattedText
-    })
-
-    const customNameComponent = itemStack.get(DataComponents.CUSTOM_NAME)
-    if (customNameComponent == null) {
-        itemName = new TextComponent(itemStack.get(DataComponents.ITEM_NAME)).formattedText
-    } else {
-        itemName = new TextComponent(customNameComponent).formattedText
-    }
-
-    if (isLeatherArmor(itemStack)) {
-        dyedColorInt = getLeatherArmorColorInt(itemStack)
-    }
-
-    if (itemID != null) finalObject["id"] = itemID
-    if (customNBT != null) {
-        finalObject["ExtraAttributes"] = getReadableNBTDump(customNBT)
-        finalObject["RawExtraAttributes"] = customNBT
-    }
-    if ((loreLines.length > 0 || dyedColorInt != null || itemName) && !finalObject.hasOwnProperty("display")) finalObject["display"] = {}
-    if (loreLines.length > 0) finalObject["display"]["Lore"] = loreLines
-    if (itemName) finalObject["display"]["Name"] = itemName
-    if (dyedColorInt != null) finalObject["display"]["color"] = dyedColorInt
-
-    return finalObject
+    return javaToJS(ZItemUtils.getItemStackNBTObject(itemStack))
 }
 export const convertNBTToNBTObject = (itemNBT) => {
-    if (itemNBT == null) return null
-    let finalObject = {}
-    let itemID = null
-    let customNBT = null
-    let loreLines = []
-    let itemName = null
-    let dyedColorInt = null
-
-    itemID = GetModernitemIDRegistryName(getShortTag(itemNBT, "id"))
-
-    if (tagContainsKey(itemNBT, "tag")) {
-        itemNBT = getCompoundTagTag(itemNBT, "tag")
-    }
-
-    customNBT = null
-    if (tagContainsKey(itemNBT, "ExtraAttributes")) {
-        customNBT = getCompoundTagTag(itemNBT, "ExtraAttributes")
-    }
-
-    if (tagContainsKey(itemNBT, "display")) {
-        const displayTag = getCompoundTagTag(itemNBT, "display")
-
-        if (tagContainsKey(displayTag, "Lore", 9)) {
-            const itemLore = getTagList(displayTag, "Lore", 8)
-            const loreCount = getTagListCount(itemLore)
-            for (let i = 0; i < loreCount; i++) {
-                const loreLine = getStringTagAt(itemLore, i)
-                loreLines.push(loreLine)
-            }
-        }
-
-        if (tagContainsKey(displayTag, "Name")) {
-            itemName = getStringTag(displayTag, "Name")
-        }
-
-        if (tagContainsKey(displayTag, "color")) {
-            dyedColorInt = getIntTag(displayTag, "color")
-        }
-    }
-
-    if (itemID != null) finalObject["id"] = itemID
-    if (customNBT != null) finalObject["ExtraAttributes"] = customNBT
-    if ((loreLines.length > 0 || dyedColorInt != null || itemName) && !finalObject.hasOwnProperty("display")) finalObject["display"] = {}
-    if (loreLines.length > 0) finalObject["display"]["Lore"] = loreLines
-    if (itemName) finalObject["display"]["Name"] = itemName
-    if (dyedColorInt != null) finalObject["display"]["color"] = dyedColorInt
-
-    return finalObject
+    return javaToJS(ZItemUtils.convertNBTToNBTObject(itemNBT))
 }
 
 export const GetValueOfNBTTag = (nbtCompound, key = null) => {
-    if (nbtCompound == null) return null
-    if (nbtCompound instanceof ByteArrayTag) {
-        return nbtCompound.getAsByteArray()
-    }
-    if (nbtCompound instanceof ByteTag) {
-        return nbtCompound.byteValue()
-    }
-    if (nbtCompound instanceof CompoundTag) {
-        const obj = {}
-        nbtCompound.keySet().toArray().forEach(k => {
-            obj[k] = GetValueOfNBTTag(nbtCompound.get(k))
-        })
-        return obj
-    }
-    if (nbtCompound instanceof DoubleTag) {
-        return nbtCompound.doubleValue()
-    }
-    if (nbtCompound instanceof FloatTag) {
-        return nbtCompound.floatValue()
-    }
-    if (nbtCompound instanceof IntArrayTag) {
-        return nbtCompound.getAsIntArray()
-    }
-    if (nbtCompound instanceof IntTag) {
-        return nbtCompound.intValue()
-    }
-    if (nbtCompound instanceof LongArrayTag) {
-        return nbtCompound.getAsLongArray()
-    }
-    if (nbtCompound instanceof LongTag) {
-        return nbtCompound.longValue()
-    }
-    if (nbtCompound instanceof ShortTag) {
-        return nbtCompound.shortValue()
-    }
-    if (nbtCompound instanceof StringTag) {
-        return nbtCompound.value()
-    }
-    if (nbtCompound instanceof CollectionTag) {
-        const arr = []
-        for (let i = 0; i < nbtCompound.size(); i++) {
-            arr.push(GetValueOfNBTTag(nbtCompound.get(i)))
-        }
-        return arr
-    }
-    throw new Error(`GetValueOfNBTTag - Unsupported NBT type ${nbtCompound.getClass().getName()}`)
+    return javaToJS(ZItemUtils.getValueOfNBTTag(nbtCompound))
 }
 export const getReadableNBTDump = (tag) => {
-    if (!tag) return {}
-    const result = {}
-    tag.keySet().toArray().forEach(key => {
-        const value = GetValueOfNBTTag(tag.get(key), key)
-        result[key] = value
-    })
-    return result
+    return javaToJS(ZItemUtils.getReadableNBTDump(tag))
 }
 export const objectToNBTTag = (v) => {
-    if (v == null) return null
-    if (typeof v == "string") return StringTag.valueOf(v)
-    if (typeof v == "boolean") return ByteTag.valueOf(v ? 1 : 0)
-    if (typeof v == "number") {
-        if (!Number.isInteger(v)) return DoubleTag.valueOf(v)
-        return Math.abs(v) <= 2147483647 ? IntTag.valueOf(v) : LongTag.valueOf(v)
-    }
-    if (Array.isArray(v)) {
-        const list = new ListTag()
-        for (const e of v) {
-            const t = objectToNBTTag(e)
-            if (t) list.add(t)
-        }
-        return list
-    }
-    if (typeof v == "object") {
-        const c = new CompoundTag()
-        for (const k of Object.keys(v)) {
-            const t = objectToNBTTag(v[k])
-            if (t) {
-                c.put(k, t)
-            }
-        }
-        return c
-    }
-    return null
+    return ZItemUtils.objectToNBTTag(v)
 }
 
 export const getItemStack = (item) => {
-    if (isLegacy) {
-        if (item instanceof com.chattriggers.ctjs.minecraft.wrappers.inventory.Item) {
-            return item.itemStack
-        }
-        return item
-    }
-    if (item instanceof com.chattriggers.ctjs.api.inventory.CTItem || item instanceof ZItem) {
-        return item.mcValue
-    }
-    return item
+    return ZItemUtils.getItemStack(item)
 }
 
 export const getItemStackRegistryName = (itemStack) => {
-    if (isLegacy) {
-        return getItemStack(itemStack).func_77973_b().registryName
-    }
-    return itemStack.getItem().toString() || "minecraft:air"
+    return `${ZItemUtils.getItemStackRegistryName(itemStack)}`
 }
 
 export const getCustomNBTTagFromNBTObject = (itemNBTObject, type, key) => {
@@ -1350,21 +841,6 @@ export const getCustomNBTTagFromItemStack = (itemStack, type, key) => {
 export const getCustomNBTTag = (customData, type, key) => {
     if (isNullOrUndefined(customData)) return null
     return getTag(customData, type, key)
-}
-
-export const LegacyGetItemStackFromHoverEvent = (event) => {
-    let item = null
-    if (mc.currentScreen != null && mc.currentScreen instanceof GuiContainer) {
-        const slot = (mc.currentScreen).getSlotUnderMouse()
-        if (slot != null) {
-            item = slot.getStack()
-        }
-    }
-
-    if (item == null) {
-        item = event.itemStack
-    }
-    return item
 }
 
 export const GetNormalizedNewLines = (baseText) => {
@@ -1524,387 +1000,13 @@ export const modernEntityClassNameMap = {
 
 export const GetModernEntityClassName = (entity) => {
     const className = entity.getClassName()
-    if (!isLegacy) return modernEntityClassNameMap[className] || className
-    return className
+    return modernEntityClassNameMap[className] || className
 }
 
-export const modernitemIDToRegistryNameMap = {
-    1: "minecraft:stone",
-    2: "minecraft:grass",
-    3: "minecraft:dirt",
-    4: "minecraft:cobblestone",
-    5: "minecraft:planks",
-    6: "minecraft:sapling",
-    7: "minecraft:bedrock",
-    8: "minecraft:flowing_water",
-    9: "minecraft:water",
-    10: "minecraft:flowing_lava",
-    11: "minecraft:lava",
-    12: "minecraft:sand",
-    13: "minecraft:gravel",
-    14: "minecraft:gold_ore",
-    15: "minecraft:iron_ore",
-    16: "minecraft:coal_ore",
-    17: "minecraft:log",
-    18: "minecraft:leaves",
-    19: "minecraft:sponge",
-    20: "minecraft:glass",
-    21: "minecraft:lapis_ore",
-    22: "minecraft:lapis_block",
-    23: "minecraft:dispenser",
-    24: "minecraft:sandstone",
-    25: "minecraft:noteblock",
-    27: "minecraft:golden_rail",
-    28: "minecraft:detector_rail",
-    29: "minecraft:sticky_piston",
-    30: "minecraft:web",
-    31: "minecraft:tallgrass",
-    32: "minecraft:deadbush",
-    33: "minecraft:piston",
-    35: "minecraft:wool",
-    37: "minecraft:yellow_flower",
-    38: "minecraft:red_flower",
-    39: "minecraft:brown_mushroom",
-    40: "minecraft:red_mushroom",
-    41: "minecraft:gold_block",
-    42: "minecraft:iron_block",
-    43: "minecraft:double_stone_slab",
-    44: "minecraft:stone_slab",
-    45: "minecraft:brick_block",
-    46: "minecraft:tnt",
-    47: "minecraft:bookshelf",
-    48: "minecraft:mossy_cobblestone",
-    49: "minecraft:obsidian",
-    50: "minecraft:torch",
-    51: "minecraft:fire",
-    52: "minecraft:mob_spawner",
-    53: "minecraft:oak_stairs",
-    54: "minecraft:chest",
-    56: "minecraft:diamond_ore",
-    57: "minecraft:diamond_block",
-    58: "minecraft:crafting_table",
-    60: "minecraft:farmland",
-    61: "minecraft:furnace",
-    62: "minecraft:lit_furnace",
-    65: "minecraft:ladder",
-    66: "minecraft:rail",
-    67: "minecraft:stone_stairs",
-    69: "minecraft:lever",
-    70: "minecraft:stone_pressure_plate",
-    72: "minecraft:wooden_pressure_plate",
-    73: "minecraft:redstone_ore",
-    76: "minecraft:redstone_torch",
-    77: "minecraft:stone_button",
-    78: "minecraft:snow_layer",
-    79: "minecraft:ice",
-    80: "minecraft:snow",
-    81: "minecraft:cactus",
-    82: "minecraft:clay",
-    84: "minecraft:jukebox",
-    85: "minecraft:fence",
-    86: "minecraft:pumpkin",
-    87: "minecraft:netherrack",
-    88: "minecraft:soul_sand",
-    89: "minecraft:glowstone",
-    90: "minecraft:portal",
-    91: "minecraft:lit_pumpkin",
-    95: "minecraft:stained_glass",
-    96: "minecraft:trapdoor",
-    97: "minecraft:monster_egg",
-    98: "minecraft:stonebrick",
-    99: "minecraft:brown_mushroom_block",
-    100: "minecraft:red_mushroom_block",
-    101: "minecraft:iron_bars",
-    102: "minecraft:glass_pane",
-    103: "minecraft:melon_block",
-    106: "minecraft:vine",
-    107: "minecraft:fence_gate",
-    108: "minecraft:brick_stairs",
-    109: "minecraft:stone_brick_stairs",
-    110: "minecraft:mycelium",
-    111: "minecraft:waterlily",
-    112: "minecraft:nether_brick",
-    113: "minecraft:nether_brick_fence",
-    114: "minecraft:nether_brick_stairs",
-    116: "minecraft:enchanting_table",
-    119: "minecraft:end_portal",
-    120: "minecraft:end_portal_frame",
-    121: "minecraft:end_stone",
-    122: "minecraft:dragon_egg",
-    123: "minecraft:redstone_lamp",
-    125: "minecraft:double_wooden_slab",
-    126: "minecraft:wooden_slab",
-    127: "minecraft:cocoa",
-    128: "minecraft:sandstone_stairs",
-    129: "minecraft:emerald_ore",
-    130: "minecraft:ender_chest",
-    131: "minecraft:tripwire_hook",
-    133: "minecraft:emerald_block",
-    134: "minecraft:spruce_stairs",
-    135: "minecraft:birch_stairs",
-    136: "minecraft:jungle_stairs",
-    137: "minecraft:command_block",
-    138: "minecraft:beacon",
-    139: "minecraft:cobblestone_wall",
-    141: "minecraft:carrots",
-    142: "minecraft:potatoes",
-    143: "minecraft:wooden_button",
-    145: "minecraft:anvil",
-    146: "minecraft:trapped_chest",
-    147: "minecraft:light_weighted_pressure_plate",
-    148: "minecraft:heavy_weighted_pressure_plate",
-    151: "minecraft:daylight_detector",
-    152: "minecraft:redstone_block",
-    153: "minecraft:quartz_ore",
-    154: "minecraft:hopper",
-    155: "minecraft:quartz_block",
-    156: "minecraft:quartz_stairs",
-    157: "minecraft:activator_rail",
-    158: "minecraft:dropper",
-    159: "minecraft:stained_hardened_clay",
-    160: "minecraft:stained_glass_pane",
-    161: "minecraft:leaves2",
-    162: "minecraft:log2",
-    163: "minecraft:acacia_stairs",
-    164: "minecraft:dark_oak_stairs",
-    165: "minecraft:slime",
-    166: "minecraft:barrier",
-    167: "minecraft:iron_trapdoor",
-    168: "minecraft:prismarine",
-    169: "minecraft:sea_lantern",
-    170: "minecraft:hay_block",
-    171: "minecraft:carpet",
-    172: "minecraft:hardened_clay",
-    173: "minecraft:coal_block",
-    174: "minecraft:packed_ice",
-    175: "minecraft:double_plant",
-    179: "minecraft:red_sandstone",
-    180: "minecraft:red_sandstone_stairs",
-    181: "minecraft:double_stone_slab2",
-    182: "minecraft:stone_slab2",
-    183: "minecraft:spruce_fence_gate",
-    184: "minecraft:birch_fence_gate",
-    185: "minecraft:jungle_fence_gate",
-    186: "minecraft:dark_oak_fence_gate",
-    187: "minecraft:acacia_fence_gate",
-    188: "minecraft:spruce_fence",
-    189: "minecraft:birch_fence",
-    190: "minecraft:jungle_fence",
-    191: "minecraft:dark_oak_fence",
-    192: "minecraft:acacia_fence",
-    256: "minecraft:iron_shovel",
-    257: "minecraft:iron_pickaxe",
-    258: "minecraft:iron_axe",
-    259: "minecraft:flint_and_steel",
-    260: "minecraft:apple",
-    261: "minecraft:bow",
-    262: "minecraft:arrow",
-    263: "minecraft:coal",
-    264: "minecraft:diamond",
-    265: "minecraft:iron_ingot",
-    266: "minecraft:gold_ingot",
-    267: "minecraft:iron_sword",
-    268: "minecraft:wooden_sword",
-    269: "minecraft:wooden_shovel",
-    270: "minecraft:wooden_pickaxe",
-    271: "minecraft:wooden_axe",
-    272: "minecraft:stone_sword",
-    273: "minecraft:stone_shovel",
-    274: "minecraft:stone_pickaxe",
-    275: "minecraft:stone_axe",
-    276: "minecraft:diamond_sword",
-    277: "minecraft:diamond_shovel",
-    278: "minecraft:diamond_pickaxe",
-    279: "minecraft:diamond_axe",
-    280: "minecraft:stick",
-    281: "minecraft:bowl",
-    282: "minecraft:mushroom_stew",
-    283: "minecraft:golden_sword",
-    284: "minecraft:golden_shovel",
-    285: "minecraft:golden_pickaxe",
-    286: "minecraft:golden_axe",
-    287: "minecraft:string",
-    288: "minecraft:feather",
-    289: "minecraft:gunpowder",
-    290: "minecraft:wooden_hoe",
-    291: "minecraft:stone_hoe",
-    292: "minecraft:iron_hoe",
-    293: "minecraft:diamond_hoe",
-    294: "minecraft:golden_hoe",
-    295: "minecraft:wheat_seeds",
-    296: "minecraft:wheat",
-    297: "minecraft:bread",
-    298: "minecraft:leather_helmet",
-    299: "minecraft:leather_chestplate",
-    300: "minecraft:leather_leggings",
-    301: "minecraft:leather_boots",
-    302: "minecraft:chainmail_helmet",
-    303: "minecraft:chainmail_chestplate",
-    304: "minecraft:chainmail_leggings",
-    305: "minecraft:chainmail_boots",
-    306: "minecraft:iron_helmet",
-    307: "minecraft:iron_chestplate",
-    308: "minecraft:iron_leggings",
-    309: "minecraft:iron_boots",
-    310: "minecraft:diamond_helmet",
-    311: "minecraft:diamond_chestplate",
-    312: "minecraft:diamond_leggings",
-    313: "minecraft:diamond_boots",
-    314: "minecraft:golden_helmet",
-    315: "minecraft:golden_chestplate",
-    316: "minecraft:golden_leggings",
-    317: "minecraft:golden_boots",
-    318: "minecraft:flint",
-    319: "minecraft:porkchop",
-    320: "minecraft:cooked_porkchop",
-    321: "minecraft:painting",
-    322: "minecraft:golden_apple",
-    323: "minecraft:sign",
-    324: "minecraft:wooden_door",
-    325: "minecraft:bucket",
-    326: "minecraft:water_bucket",
-    327: "minecraft:lava_bucket",
-    328: "minecraft:minecart",
-    329: "minecraft:saddle",
-    330: "minecraft:iron_door",
-    331: "minecraft:redstone",
-    332: "minecraft:snowball",
-    333: "minecraft:boat",
-    334: "minecraft:leather",
-    335: "minecraft:milk_bucket",
-    336: "minecraft:brick",
-    337: "minecraft:clay_ball",
-    338: "minecraft:reeds",
-    339: "minecraft:paper",
-    340: "minecraft:book",
-    341: "minecraft:slime_ball",
-    342: "minecraft:chest_minecart",
-    343: "minecraft:furnace_minecart",
-    344: "minecraft:egg",
-    345: "minecraft:compass",
-    346: "minecraft:fishing_rod",
-    347: "minecraft:clock",
-    348: "minecraft:glowstone_dust",
-    349: "minecraft:fish",
-    350: "minecraft:cooked_fish",
-    351: "minecraft:dye",
-    352: "minecraft:bone",
-    353: "minecraft:sugar",
-    354: "minecraft:cake",
-    355: "minecraft:bed",
-    356: "minecraft:repeater",
-    357: "minecraft:cookie",
-    358: "minecraft:filled_map",
-    359: "minecraft:shears",
-    360: "minecraft:melon",
-    361: "minecraft:pumpkin_seeds",
-    362: "minecraft:melon_seeds",
-    363: "minecraft:beef",
-    364: "minecraft:cooked_beef",
-    365: "minecraft:chicken",
-    366: "minecraft:cooked_chicken",
-    367: "minecraft:rotten_flesh",
-    368: "minecraft:ender_pearl",
-    369: "minecraft:blaze_rod",
-    370: "minecraft:ghast_tear",
-    371: "minecraft:gold_nugget",
-    372: "minecraft:nether_wart",
-    373: "minecraft:potion",
-    374: "minecraft:glass_bottle",
-    375: "minecraft:spider_eye",
-    376: "minecraft:fermented_spider_eye",
-    377: "minecraft:blaze_powder",
-    378: "minecraft:magma_cream",
-    379: "minecraft:brewing_stand",
-    380: "minecraft:cauldron",
-    381: "minecraft:ender_eye",
-    382: "minecraft:speckled_melon",
-    383: "minecraft:spawn_egg",
-    384: "minecraft:experience_bottle",
-    385: "minecraft:fire_charge",
-    386: "minecraft:writable_book",
-    387: "minecraft:written_book",
-    388: "minecraft:emerald",
-    389: "minecraft:item_frame",
-    390: "minecraft:flower_pot",
-    391: "minecraft:carrot",
-    392: "minecraft:potato",
-    393: "minecraft:baked_potato",
-    394: "minecraft:poisonous_potato",
-    395: "minecraft:map",
-    396: "minecraft:golden_carrot",
-    397: "minecraft:skull",
-    398: "minecraft:carrot_on_a_stick",
-    399: "minecraft:nether_star",
-    400: "minecraft:pumpkin_pie",
-    401: "minecraft:fireworks",
-    402: "minecraft:firework_charge",
-    403: "minecraft:enchanted_book",
-    404: "minecraft:comparator",
-    405: "minecraft:netherbrick",
-    406: "minecraft:quartz",
-    407: "minecraft:tnt_minecart",
-    408: "minecraft:hopper_minecart",
-    409: "minecraft:prismarine_shard",
-    410: "minecraft:prismarine_crystals",
-    411: "minecraft:rabbit",
-    412: "minecraft:cooked_rabbit",
-    413: "minecraft:rabbit_stew",
-    414: "minecraft:rabbit_foot",
-    415: "minecraft:rabbit_hide",
-    416: "minecraft:armor_stand",
-    417: "minecraft:iron_horse_armor",
-    418: "minecraft:golden_horse_armor",
-    419: "minecraft:diamond_horse_armor",
-    420: "minecraft:lead",
-    421: "minecraft:name_tag",
-    422: "minecraft:command_block_minecart",
-    423: "minecraft:mutton",
-    424: "minecraft:cooked_mutton",
-    425: "minecraft:banner",
-    427: "minecraft:spruce_door",
-    428: "minecraft:birch_door",
-    429: "minecraft:jungle_door",
-    430: "minecraft:acacia_door",
-    431: "minecraft:dark_oak_door",
-    2256: "minecraft:record_13",
-    2257: "minecraft:record_cat",
-    2258: "minecraft:record_blocks",
-    2259: "minecraft:record_chirp",
-    2260: "minecraft:record_far",
-    2261: "minecraft:record_mall",
-    2262: "minecraft:record_mellohi",
-    2263: "minecraft:record_stal",
-    2264: "minecraft:record_strad",
-    2265: "minecraft:record_ward",
-    2266: "minecraft:record_11",
-    2267: "minecraft:record_wait",
-}
+export const modernitemIDToRegistryNameMap = javaToJS(ZItemUtils.MODERN_ITEM_ID_TO_REGISTRY_NAME)
 
 export const GetModernitemIDRegistryName = (itemID) => {
-    if (Object.values(modernitemIDToRegistryNameMap).includes(itemID)) {
-        return itemID
-    }
-    return modernitemIDToRegistryNameMap[itemID] || "minecraft:air"
-}
-
-export const FixRenderItemIntoSlotRenderValues = (drawContext, originalItem, x, y, z) => {
-    if (isLegacy) {
-        return [
-            null, // drawContext
-            drawContext?.itemStack, // item
-            originalItem, // x
-            x, // y
-            0, // z
-        ]
-    }
-    return [
-        drawContext, // drawContext
-        originalItem, // item
-        x, // x
-        y, // y
-        z, // z
-    ]
+    return `${ZItemUtils.getModernItemIDRegistryName(itemID)}`
 }
 
 export const moveFile = (target, destination, replace) => {
@@ -1915,36 +1017,18 @@ export const moveFile = (target, destination, replace) => {
 }
 
 export const isModLoaded = (modName) => {
-    if (isLegacy) {
-        return ForgeLoader.isModLoaded(modName)
-    }
-    return FabricLoader.getInstance().isModLoaded(modName)
+    return ZCoreKt.isModLoaded(`${modName}`)
 }
 export const getInstalledModList = () => {
-    if (isLegacy) {
-        return ForgeLoader.instance().getModList()
-    }
-    let modList = []
-    FabricLoader.getInstance().getAllMods().forEach(mod => {
-        modList.push(mod.getMetadata().getId())
-    })
-    return modList
+    return javaListToArray(ZCoreKt.getInstalledModList()).map(id => `${id}`)
 }
 export const getInstalledModVersion = (modID) => {
-    if (isLegacy) {
-        throw new Error("Not supported in legacy")
-    }
-    const modContainer = FabricLoader.getInstance()
-        .getModContainer(modID)
-        .orElse(null)
-    if (modContainer) {
-        return modContainer.getMetadata().getVersion().getFriendlyString()
-    }
-    return null
+    const version = ZCoreKt.getInstalledModVersion(`${modID}`)
+    return version == null ? null : `${version}`
 }
 
-const delayedCallbacks = ZCoreCore.jvmObject("zcore.delayedCallbacks", () => Object.create(null))
-ZCoreCore.registerShared("zcore.delayedCallbacks", "step", () => {
+const delayedCallbacks = Object.create(null)
+register("step", () => {
     const now = Date.now()
     for (const id in delayedCallbacks) {
         let entry = delayedCallbacks[id]
@@ -2124,32 +1208,8 @@ export class ZTextComponent {
         return this
     }
 
-    build(legacyOutputString = true) {
+    build() {
         try {
-            if (isLegacy) {
-                const textList = this.textComponentList.map(component => {
-                    let text = component.color
-                        ? GetExtendedColorString(component.color).replace(component.color, component.text)
-                        : component.text
-
-                    const textComponent = new TextComponent(text)
-                    if (component.clickEvent) {
-                        textComponent.setClick(component.clickEvent.action, component.clickEvent.value)
-                    }
-                    if (component.hoverEvent) {
-                        textComponent.setHover(component.hoverEvent.action, component.hoverEvent.value)
-                    }
-
-                    return textComponent
-                })
-
-                const message = new Message(textList)
-                if (legacyOutputString) {
-                    return message.getFormattedText()
-                }
-                return message
-            }
-
             let textComponent = new TextComponent("")
             this.textComponentList.forEach(component => {
                 try {
@@ -2176,59 +1236,38 @@ export class ZTextComponent {
     }
 
     getUnformattedText() {
-        const build = this.build(false)
-        if (isLegacy) {
-            return build.getUnformattedText()
-        }
-        return build.unformattedText
+        return this.build().unformattedText
     }
     getFormattedText() {
-        let build = this.build(false)
-        if (isLegacy) {
-            return build.getFormattedText()
-        }
-        return build.formattedText
+        return this.build().formattedText
     }
     isEmpty() {
         return this.textComponentList.length == 0
     }
     chat() {
-        return this.build(false)?.chat()
+        return this.build()?.chat()
     }
 }
 
 export class LRUCacheMap {
     constructor(capacity) {
         this.capacity = capacity
-        this.cache = new Map()
+        this.cache = new ZLRUCacheMap(capacity)
     }
     has(key) {
         return this.cache.has(key)
     }
     get(key) {
-        if (!this.cache.has(key)) return null
-
-        const value = this.cache.get(key)
-        this.cache.delete(key)
-        this.cache.set(key, value)
-        return value
+        return this.cache.get(key)
     }
     put(key, value) {
-        if (this.cache.has(key)) {
-            this.cache.delete(key)
-        }
-        this.cache.set(key, value)
-
-        if (this.cache.size > this.capacity) {
-            const firstKey = this.cache.keys().next().value
-            this.cache.delete(firstKey)
-        }
+        this.cache.put(key, value)
     }
     clear() {
         this.cache.clear()
     }
     size() {
-        return this.cache.size
+        return this.cache.size()
     }
 }
 export class LRUCacheList {
@@ -2298,105 +1337,25 @@ export class DataObject {
     }
 }
 
-export const helmetNames = new Set([
-    "hat",
-    "helmet",
-    "mask",
-    "crown",
-    "head",
-    "heart",
-    "fedora",
-    "goggles",
-    "cap",
-    "tophat",
-    "velvet_top_hat",
-    "velvet top hat",
-    "leather cap",
-    "leather helmet",
-    "leather_helmet",
-    "minecraft:leather_helmet",
-])
-export const chestplateNames = new Set([
-    "chest",
-    "chestplate",
-    "jacket",
-    "tunic",
-    "shirt",
-    "cashmere_jacket",
-    "cashmere jacket",
-    "leather tunic",
-    "leather chestplate",
-    "leather_chestplate",
-    "minecraft:leather_chestplate",
-])
-export const leggingsNames = new Set([
-    "leggings",
-    "pants",
-    "trousers",
-    "legs",
-    "legging",
-    "leg",
-    "satin_trousers",
-    "satin trousers",
-    "leather trousers",
-    "leather pants",
-    "leather leggings",
-    "leather_leggings",
-    "minecraft:leather_leggings",
-])
-export const bootsNames = new Set([
-    "boots",
-    "shoes",
-    "shoe",
-    "boot",
-    "oxford_shoes",
-    "oxford shoes",
-    "leather shoes",
-    "leather boots",
-    "leather_boots",
-    "minecraft:leather_boots",
-])
-export const leatherArmorNames = new Set([
-    "leather cap",
-    "leather helmet",
-    "leather_helmet",
-    "minecraft:leather_helmet",
-
-    "leather tunic",
-    "leather chestplate",
-    "leather_chestplate",
-    "minecraft:leather_chestplate",
-
-    "leather trousers",
-    "leather pants",
-    "leather leggings",
-    "leather_leggings",
-    "minecraft:leather_leggings",
-
-    "leather shoes",
-    "leather boots",
-    "leather_boots",
-    "minecraft:leather_boots",
-])
+const javaSetToSet = (set) => {
+    const result = new Set()
+    const it = set.iterator()
+    while (it.hasNext()) result.add(`${it.next()}`)
+    return result
+}
+export const helmetNames = javaSetToSet(ZItemUtils.HELMET_NAMES)
+export const chestplateNames = javaSetToSet(ZItemUtils.CHESTPLATE_NAMES)
+export const leggingsNames = javaSetToSet(ZItemUtils.LEGGINGS_NAMES)
+export const bootsNames = javaSetToSet(ZItemUtils.BOOTS_NAMES)
+export const leatherArmorNames = javaSetToSet(ZItemUtils.LEATHER_ARMOR_NAMES)
 
 export const GetArmorType = (itemName) => {
-    if (isNullOrUndefined(itemName)) return null
-    itemName = ChatLib.removeFormatting(itemName).toLowerCase().trim()
-    if (helmetNames.has(itemName)) return "helmet"
-    if (chestplateNames.has(itemName)) return "chestplate"
-    if (leggingsNames.has(itemName)) return "leggings"
-    if (bootsNames.has(itemName)) return "boots"
-    return null
+    const type = ZItemUtils.getArmorType(itemName == null ? null : `${itemName}`)
+    return type == null ? null : `${type}`
 }
 
 export const GetArmorIndex = (armorType) => {
-    switch (armorType) {
-        case "helmet": return 0
-        case "chestplate": return 1
-        case "leggings": return 2
-        case "boots": return 3
-        default: return null
-    }
+    return ZItemUtils.getArmorIndex(armorType == null ? null : `${armorType}`)
 }
 
 export const buildModernCommand = (commandName, commandBody, aliases = []) => {
@@ -2409,33 +1368,24 @@ export const buildModernCommand = (commandName, commandBody, aliases = []) => {
     })
 }
 
-export const registerNewCommand = (commandName, legacyBody, modernBody, aliases = []) => {
+export const registerNewCommand = (commandName, commandBody, aliases = []) => {
     const nonDuplicateAliases = new Set(aliases)
     if (nonDuplicateAliases.size != aliases.length) {
         ChatMessage(`Duplicate aliases found for command "${commandName}": ${aliases.join(", ")}`)
         return
     }
 
-    if (isLegacy) {
-        register("command", (...args) => {
-            legacyBody(...args)
-        }).setName(commandName).setAliases(aliases)
-        return
-    }
-    buildModernCommand(commandName, modernBody, aliases)
+    buildModernCommand(commandName, commandBody, aliases)
 }
 
-let cLiteral, cArgument, cString, cExec, cBool, cInteger, cGreedyString, cSuggests = null
-if (!isLegacy) {
-    cLiteral = Commands.literal
-    cArgument = Commands.argument
-    cString = Commands.string
-    cExec = Commands.exec
-    cBool = Commands.bool
-    cInteger = Commands.integer
-    cGreedyString = Commands.greedyString
-    cSuggests = Commands.suggests
-}
+const cLiteral = Commands.literal
+const cArgument = Commands.argument
+const cString = Commands.string
+const cExec = Commands.exec
+const cBool = Commands.bool
+const cInteger = Commands.integer
+const cGreedyString = Commands.greedyString
+const cSuggests = Commands.suggests
 
 export const createCommandLiteral = (commands, subcommandName) => {
     const cmd = commands[subcommandName]
@@ -2478,9 +1428,6 @@ export const createCommandLiteral = (commands, subcommandName) => {
     })
 }
 export const createCommandHandler = (commands, subcommand, ...args) => {
-    if (isLegacy) {
-        subcommand = args ? args[0] : null
-    }
     if (!subcommand) {
         if (commands.hasOwnProperty("_defaultNoInput")) {
             commands._defaultNoInput.handler()
@@ -2548,14 +1495,18 @@ export const GetTextWithBackgroundData = (textList, colorList) => {
     }
 }
 export const DrawTextWithBackground = (drawContext, text, startX, startY, zOffset, backgroundWidth, backgroundHeight, scale, backgroundColorList) => {
-    ZRenderLib.drawRoundedRect(drawContext, startX, startY, backgroundWidth * scale, backgroundHeight * scale, 5, backgroundColorList, [], 16, 0)
-    if (isLegacy) {
-        ZRenderLib.drawGUIString(drawContext, text, startX + 3.5, startY + 3.5, ZRenderLib.WHITE, scale, false, true, 512, zOffset + 1)
-        return
-    }
+    const { width: rawWidth, height: rawHeight } = ZRenderLib.getScreenSize()
+
+    const scaledWidth = backgroundWidth * scale
+    const scaledHeight = backgroundHeight * scale
+
+    startX = Math.max(0, Math.min(startX, rawWidth - scaledWidth))
+    startY = Math.max(0, Math.min(startY, rawHeight - scaledHeight))
+
+    ZRenderLib.drawRoundedRect(drawContext, startX, startY, scaledWidth, scaledHeight, 5, backgroundColorList, [], 16, 0)
     ZRenderLib.drawGUIText(drawContext, text, startX + 3.5, startY + 3.5, ZRenderLib.WHITE, scale, false, true, 512, zOffset + 1)
 }
-const registeredNotifications = ZCoreCore.jvmObject("zcore.notifications", () => ({ registered: {}, sortedKeys: [], lastDrawn: null }))
+const registeredNotifications = { registered: {}, sortedKeys: [], lastDrawn: null }
 export const RegisterNotification = (notificationKey, textList, options = {}) => {
     const notificationData = {
         textList,
@@ -2684,24 +1635,16 @@ export const TryDrawNotifications = (drawContext, partialTicks) => {
     registeredNotifications.sortedKeys = Object.keys(registeredNotifications.registered).sort((a, b) => registeredNotifications.registered[b].priority - registeredNotifications.registered[a].priority)
 }
 
-const renderOverlayTriggerName = isLegacy ? "RenderOverlay" : "RenderHudOverlay"
-ZCoreCore.registerShared("zcore.notifications.overlay", renderOverlayTriggerName, (drawContext, partialTicks) => {
+register("RenderHudOverlay", (drawContext, partialTicks) => {
     TryDrawNotifications(drawContext, partialTicks)
 })
 
 export const PlaySound = (soundName, volume = 1, pitch = 1) => {
-    if (isLegacy) {
-        World.playSound(soundName, volume, pitch)
-        return
-    }
-
-    const soundData = {
+    new ZSound({
         source: soundName,
         volume: volume,
         pitch: pitch,
-    }
-    const sound = (isZJS) ? new ZSound(soundData) : new CTSound(soundData)
-    sound?.play()
+    }).play()
 }
 
 export const DownloadFileFromUrl = (fileLink, outputFileName, outputFolder, callback = null) => {
@@ -2876,65 +1819,29 @@ export const GetPlayerAccountData = (sourceID, playerDataToScan, callback) => {
     })
 }
 
-const skyblockUUIDCache = ZCoreCore.jvmObject("zcore.skyblockUUIDCache", () => new LRUCacheMap(1024))
 export const getSkyblockItemUUID = (itemStack) => {
-    let hashCode = `${System.identityHashCode(itemStack)}`
-    if (skyblockUUIDCache.has(hashCode)) {
-        return skyblockUUIDCache.get(hashCode)
-    }
-
-    let itemNBT = getCustomDataNBT(itemStack)
-    let uuid = null
-
-    if (isLegacy) {
-        const extraAttributes = itemNBT.func_74775_l("ExtraAttributes")
-        uuid = extraAttributes ? extraAttributes.func_74779_i("uuid") : null
-    } else {
-        uuid = itemNBT.getString("uuid").orElse(null)
-    }
-
-    if (uuid != null) {
-        skyblockUUIDCache.put(hashCode, uuid)
-    }
-    return uuid
+    const uuid = ZItemUtils.getSkyblockItemUUID(itemStack)
+    return uuid == null ? null : `${uuid}`
 }
 export const clearSkyblockUUIDCache = () => {
-    skyblockUUIDCache.clear()
+    ZItemUtils.clearSkyblockUUIDCache()
 }
 
-ZCoreCore.registerShared("zcore.serverDisconnect", "serverDisconnect", () => { updateOnHypixel() })
-ZCoreCore.registerShared("zcore.serverConnect", "serverConnect", () => {
-    const maxAttempts = 10
-    let attempts = 0
-    new Thread(() => {
-        while (attempts < maxAttempts) {
-            if (Server.getIP() != "") {
-                updateOnHypixel()
-                return
-            }
-            Thread.sleep(25)
-            attempts++
-        }
-    }).start()
-})
-ZCoreCore.registerShared("zcore.worldUnload", "worldUnload", () => { _unload() })
-ZCoreCore.registerShared("zcore.gameUnload", "gameUnload", () => {
+register("worldUnload", () => { _unload() })
+register("gameUnload", () => {
     _unload()
-    zstate.isLoaded = false
+    _isLoaded = false
+    Mixins.setTooltipCallback(null)
 })
-ZCoreCore.registerShared("zcore.gameLoad", "gameLoad", () => {
+register("gameLoad", () => {
     _unload()
-    zstate.isLoaded = true
+    _isLoaded = true
 })
-function updateOnHypixel() {
-    zstate.onHypixel = HYPIXEL_REGEX.test(Server.getIP())
-}
 
 function _unload() {
-    updateOnHypixel()
-    skyblockUUIDCache.clear()
+    ZItemUtils.clearSkyblockUUIDCache()
 }
-export const isLoaded = () => { return zstate.isLoaded }
+export const isLoaded = () => { return _isLoaded }
 
 export const regexCache = new LRUCacheMap(512)
 export const parseRegexString = (input) => {
@@ -2953,28 +1860,21 @@ export const parseRegexString = (input) => {
 }
 
 export const createSingletonTrigger = (triggerName) => {
-    return ZCoreCore.jvmCreateOrReuse(`zcore.customTrigger.${triggerName}`, () => createCustomTrigger(triggerName))
+    return createCustomTrigger(triggerName)
 }
 
 export const GetItemStackHash = (itemStack) => {
-    if (!itemStack) return null
-    let h = itemStack.getItem().hashCode()
-    h = (Math.imul(31, h) + itemStack.getCount()) | 0
-    h = (Math.imul(31, h) + itemStack.getComponents().hashCode()) | 0
-    return h
+    return ZItemUtils.getItemStackHash(itemStack)
 }
 export const GetNBTObjectHash = (nbtObject) => {
     return nbtObject ? System.identityHashCode(nbtObject) : null
 }
 
 function RegisterCustomEvents() {
-    if (isLegacy) return
-
     renderItemTooltipTrigger = createSingletonTrigger("ZCore:RenderItemTooltip")
 }
 
 function RegisterMixins() {
-    if (isLegacy) return
     Mixins.setTooltipCallback((itemStack, tooltipList) => {
         // Prevents mixin from running when modules are unloaded
         if (!isLoaded()) return
