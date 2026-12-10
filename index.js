@@ -803,17 +803,17 @@ export const isLeatherArmor = (itemStack) => {
     return ZItemUtils.isLeatherArmor(itemStack)
 }
 export const getItemStackNBTObject = (itemStack) => {
-    return javaToJS(ZItemUtils.getItemStackNBTObject(itemStack))
+    return ZItemUtils.getItemStackNBTObject(itemStack)
 }
 export const convertNBTToNBTObject = (itemNBT) => {
-    return javaToJS(ZItemUtils.convertNBTToNBTObject(itemNBT))
+    return ZItemUtils.convertNBTToNBTObject(itemNBT)
 }
 
 export const GetValueOfNBTTag = (nbtCompound, key = null) => {
-    return javaToJS(ZItemUtils.getValueOfNBTTag(nbtCompound))
+    return ZItemUtils.getValueOfNBTTag(nbtCompound)
 }
 export const getReadableNBTDump = (tag) => {
-    return javaToJS(ZItemUtils.getReadableNBTDump(tag))
+    return ZItemUtils.getReadableNBTDump(tag)
 }
 export const objectToNBTTag = (v) => {
     return ZItemUtils.objectToNBTTag(v)
