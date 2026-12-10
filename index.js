@@ -1503,8 +1503,8 @@ export const DrawTextWithBackground = (drawContext, text, startX, startY, zOffse
     startX = Math.max(0, Math.min(startX, rawWidth - scaledWidth))
     startY = Math.max(0, Math.min(startY, rawHeight - scaledHeight))
 
-    ZRenderLib.drawRoundedRect(drawContext, startX, startY, scaledWidth, scaledHeight, 5, backgroundColorList, [], 16, 0)
-    ZRenderLib.drawGUIText(drawContext, text, startX + 3.5, startY + 3.5, ZRenderLib.WHITE, scale, false, true, 512, zOffset + 1)
+    ZRenderLib.drawRoundedRect(drawContext, startX, startY, scaledWidth, scaledHeight, 5, backgroundColorList, ZRenderLib.FlattenRoundedRectCorner.NONE, 16)
+    ZRenderLib.drawGUIText(drawContext, text, startX + 3.5, startY + 3.5, ZRenderLib.WHITE, scale, false, true, 512)
 }
 const registeredNotifications = { registered: {}, sortedKeys: [], lastDrawn: null }
 export const RegisterNotification = (notificationKey, textList, options = {}) => {
