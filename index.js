@@ -1485,11 +1485,19 @@ export const GetTextWithBackgroundData = (textList, colorList) => {
         }
     })
 
+    const height = (lineList.length * 9) + (2.5 * 2)
+    let builtText = null
     return {
         zTextComponent: finalTextComponent,
         backgroundColorList: colorList,
         width: longestLength,
-        height: (lineList.length * 9) + (2.5 * 2),
+        height,
+        cornerRadius: 5,
+        draw: (drawContext) => {
+            if (builtText == null) builtText = finalTextComponent.build()
+            ZRenderLib.drawRoundedRect(drawContext, 0, 0, longestLength, height, 5, colorList, ZRenderLib.FlattenRoundedRectCorner.NONE, 16)
+            ZRenderLib.drawGUIText(drawContext, builtText, 3.5, 3.5, ZRenderLib.WHITE, 1, false, true, 512)
+        },
     }
 }
 export const DrawTextWithBackground = (drawContext, text, startX, startY, zOffset, backgroundWidth, backgroundHeight, scale, backgroundColorList) => {
