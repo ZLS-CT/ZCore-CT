@@ -303,28 +303,26 @@ export const AlternatingCase = (text, firstCharacterUpperCase = true) => {
         .join('')
 }
 
+export const rarityColorMap = {
+    "COMMON": "&f",
+    "UNCOMMON": "&a",
+    "RARE": "&9",
+    "EPIC": "&5",
+    "LEGENDARY": "&6",
+    "MYTHIC": "&d",
+    "DIVINE": "&b",
+    "SPECIAL": "&c",
+    "VERY SPECIAL": "&c",
+}
+
 export const rarityToColor = (rarity) => {
-    switch (rarity) {
-        case "COMMON":
-            return "&f"
-        case "UNCOMMON":
-            return "&a"
-        case "RARE":
-            return "&9"
-        case "EPIC":
-            return "&5"
-        case "LEGENDARY":
-            return "&6"
-        case "MYTHIC":
-            return "&d"
-        case "DIVINE":
-            return "&b"
-        case "SPECIAL":
-            return "&c"
-        case "VERY SPECIAL":
-            return "&c"
-    }
-    return "&f"
+    return rarityColorMap[rarity] ?? "&f"
+}
+
+export const colorToRarity = (colorCode) => {
+    if (!colorCode) return null
+    const colorCodeU = `${colorCode}`.replace("§", "&").toLowerCase()
+    return Object.keys(rarityColorMap).find(rarity => rarityColorMap[rarity] == colorCodeU) ?? null
 }
 
 export const isOnHypixel = () => {
