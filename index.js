@@ -47,7 +47,7 @@ const javaToJS = (value) => {
         const obj = {}
         const it = value.entrySet().iterator()
         while (it.hasNext()) {
-            const entry = it.next()
+            let entry = it.next()
             obj[entry.getKey()] = javaToJS(entry.getValue())
         }
         return obj
@@ -1028,7 +1028,7 @@ export const getInstalledModVersion = (modID) => {
 const delayedCallbacks = Object.create(null)
 register("step", () => {
     const now = Date.now()
-    for (const id in delayedCallbacks) {
+    for (let id in delayedCallbacks) {
         let entry = delayedCallbacks[id]
         if (!entry || !entry.active) continue
 
@@ -1096,16 +1096,16 @@ export class ZTextComponent {
 
     trim() {
         while (this.textComponentList.length > 0) {
-            const first = this.textComponentList[0]
-            const text = first.text || (first instanceof TextComponent ? first.getText() : "")
+            let first = this.textComponentList[0]
+            let text = first.text || (first instanceof TextComponent ? first.getText() : "")
 
             if (!(text == null || text.trim() == "")) break
             this.textComponentList.shift()
         }
 
         while (this.textComponentList.length > 0) {
-            const last = this.textComponentList[this.textComponentList.length - 1]
-            const text = last.text || (last instanceof TextComponent ? last.getText() : "")
+            let last = this.textComponentList[this.textComponentList.length - 1]
+            let text = last.text || (last instanceof TextComponent ? last.getText() : "")
 
             if (!(text == null || text.trim() == "")) break
             this.textComponentList.pop()
@@ -1754,7 +1754,7 @@ export const listToUpper = (list) => {
 
 export const removeNullMapValues = (obj = {}) => {
     const result = {}
-    for (const key in obj) {
+    for (let key in obj) {
         if (obj[key] != null) {
             result[key] = obj[key]
         }
@@ -1763,7 +1763,7 @@ export const removeNullMapValues = (obj = {}) => {
 }
 export const removeEmptyMapValues = (obj = {}) => {
     const result = {}
-    for (const key in obj) {
+    for (let key in obj) {
         if (obj[key] == null || (typeof obj[key] == "object" && Object.keys(obj[key]).length == 0)) continue
         result[key] = obj[key]
     }
