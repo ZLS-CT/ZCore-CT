@@ -1764,14 +1764,38 @@ export const removeEmptyMapValues = (obj = {}) => {
     return result
 }
 
+const playerAccountDataCache = new Map()
+const GetPlayerAccountCacheKey = (playerDataToScan) => `${playerDataToScan}`.replaceAll("-", "").toLowerCase()
+const IsMojangAccountUUID = (uuid) => uuid.length != 32 || uuid[12] == "4"
 const _GetPlayerAccountData = (playerDataToScan, callback) => {
-    const url = (playerDataToScan.length >= 32) ? uuidToUsernameLink : usernameToUUIDLink
+    const cacheKey = GetPlayerAccountCacheKey(playerDataToScan)
+    const isUUID = cacheKey.length >= 32
+    if (isUUID && !IsMojangAccountUUID(cacheKey)) {
+        callback(false, { isNotFound: true, isFakePlayer: true })
+        return
+    }
+
+    const cached = playerAccountDataCache.get(cacheKey)
+    if (cached) {
+        callback(cached.success, cached.data)
+        return
+    }
+
+    const url = isUUID ? uuidToUsernameLink : usernameToUUIDLink
     fetch(`${url}/${playerDataToScan}`, {
         headers: defaultHeaders,
-        json: true,
+        fullResponse: true,
         timeout: 5000,
     })
-    .then(playerInfo => {
+    .then(response => {
+        if (response.status == 204 || response.status == 404) {
+            const result = { success: false, data: { isNotFound: true } }
+            playerAccountDataCache.set(cacheKey, result)
+            callback(result.success, result.data)
+            return
+        }
+
+        const playerInfo = response.body ? JSON.parse(response.body) : null
         if (isNullOrUndefined(playerInfo)) {
             callback(false, {
                 isNull: true,
@@ -1785,10 +1809,16 @@ const _GetPlayerAccountData = (playerDataToScan, callback) => {
             })
             return
         }
-        callback(true, {
-            playerUUID: NormalizePlayerUUID(playerInfo["id"]),
-            playerUsername: playerInfo["name"],
-        })
+
+        const result = {
+            success: true,
+            data: {
+                playerUUID: NormalizePlayerUUID(playerInfo["id"]),
+                playerUsername: playerInfo["name"],
+            },
+        }
+        playerAccountDataCache.set(cacheKey, result)
+        callback(result.success, result.data)
     })
     .catch(e => {
         callback(false, {
@@ -1800,6 +1830,11 @@ const _GetPlayerAccountData = (playerDataToScan, callback) => {
 export const GetPlayerAccountData = (sourceID, playerDataToScan, callback) => {
     _GetPlayerAccountData(playerDataToScan, (success, playerData) => {
         if (!success) {
+            if (playerData.isFakePlayer) return
+            if (playerData.isNotFound) {
+                ChatMessage(`&cError #6 in ${sourceID}: No Mojang account found for ${playerDataToScan}.`)
+                return
+            }
             if (playerData.isException) {
                 ChatMessage(`&cError #2 in ${sourceID}: ${playerData.data.message}|${playerData.data.stack}`)
                 return
