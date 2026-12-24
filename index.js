@@ -1887,6 +1887,9 @@ const _GetPlayerAccountData = (playerDataToScan, callback) => {
         })
     })
 }
+export const TryGetPlayerAccountData = (playerDataToScan, callback) => {
+    _GetPlayerAccountData(playerDataToScan, callback)
+}
 export const GetPlayerAccountData = (sourceID, playerDataToScan, callback) => {
     _GetPlayerAccountData(playerDataToScan, (success, playerData) => {
         if (!success) {
@@ -1975,6 +1978,50 @@ function RegisterMixins() {
         if (!isLoaded()) return
         renderItemTooltipTrigger.trigger(itemStack, tooltipList)
     })
+}
+
+const saveLock = new (GetJavaClass("java.util.concurrent.locks.ReentrantLock"))()
+export const WriteFileAtomic = (filePath, text) => {
+    const tempPath = `${filePath}.tmp`
+    FileLib.write(tempPath, text)
+    const source = Paths.get(tempPath)
+    const target = Paths.get(filePath)
+    try {
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    } catch (e) {
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+export const RunWithSaveLock = (callback) => {
+    saveLock.lock()
+    try {
+        return callback()
+    } finally {
+        saveLock.unlock()
+    }
+}
+
+export class SaveTracker {
+    constructor() {
+        this.revision = 0
+        this.savedRevision = 0
+    }
+    markDirty() {
+        this.revision++
+    }
+    isDirty() {
+        return this.revision != this.savedRevision
+    }
+    save(filePath, getText) {
+        if (!this.isDirty()) return false
+        const revision = this.revision
+        const text = getText()
+        if (text == null) return false
+        WriteFileAtomic(filePath, text)
+        this.savedRevision = revision
+        return true
+    }
 }
 
 RegisterCustomEvents()
