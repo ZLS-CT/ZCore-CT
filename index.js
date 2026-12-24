@@ -40,9 +40,16 @@ const javaListToArray = (list) => {
     }
     return result
 }
+const javaListToStringArray = (list) => {
+    const result = []
+    for (let i = 0; i < list.size(); i++) {
+        result.push(`${list.get(i)}`)
+    }
+    return result
+}
 
 const javaToJS = (value) => {
-    if (value == null || typeof value !== "object") return value
+    if (value == null || typeof value != "object") return value
     if (value instanceof java.util.Map) {
         const obj = {}
         const it = value.entrySet().iterator()
@@ -82,10 +89,11 @@ export const safeStringify = (obj) => {
 }
 
 export const PrettyNumber = (number, floor = false, decimalPlaces = 0) => {
-    return `${ZFormatUtils.prettyNumber(Number(number), !!floor, decimalPlaces | 0)}`
+    return `${ZFormatUtils.prettyNumber(number, !!floor, decimalPlaces | 0)}`
 }
 
 const dividerColorList = ["&c", "&6", "&e", "&a", "&b", "&a", "&e", "&6", "&c"]
+const dividerCharacters = "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklm"
 let localDivider = ""
 export const GetDivider = (width = -1) => {
     if (localDivider != "") return localDivider
@@ -113,7 +121,7 @@ export const GetDivider = (width = -1) => {
 
     let randomChars = ""
     for (let i = 0; i < 5; i++) {
-        randomChars += "§" + String.fromCharCode(Math.floor(Math.random() * 62) + 48)
+        randomChars += "§" + dividerCharacters[Math.floor(Math.random() * dividerCharacters.length)]
     }
     divider += randomChars
     return divider
@@ -135,7 +143,7 @@ export const JSONLog = (...strings) => {
 }
 export const fixElementaText = (str="") => str.replace("&", "§")
 
-export const GetMapItemFromIndex = (map, index) => { return map.get(Array.from(map.keys())[index]) }
+export const GetMapItemFromIndex = (map, index) => map.get([...map.keys()][index])
 
 export const romanToDecimal = (s) => {
     return ZFormatUtils.romanToDecimal(`${s}`)
@@ -153,10 +161,10 @@ export const deflateDecompress = (base64String) => {
 }
 
 export const base64Decode = (str, loop = 1) => {
-    return String(ZCoreKt.base64Decode(String(str), loop | 0))
+    return `${ZCoreKt.base64Decode(str, loop | 0)}`
 }
 export const base64Encode = (str) => {
-    return String(ZCoreKt.base64Encode(String(str)))
+    return `${ZCoreKt.base64Encode(str)}`
 }
 export const numberToByte = (n) => {
     return ZCoreKt.numberToByte(n | 0)
@@ -169,7 +177,7 @@ export const bytesToString = (bytes, offset, length) => {
 }
 
 export const ReturnZeroIfNaN = (oldNumber) => {
-    return (isNaN(oldNumber)) ? 0 : oldNumber
+    return oldNumber || 0
 }
 
 export const GetCorrectedUnixTimestamp = (timestamp) => {
@@ -179,8 +187,8 @@ export const GetCorrectedUnixTimestamp = (timestamp) => {
 }
 
 export const GetCorrectedTimestamp = (timestamp) => {
-    if (!isNaN(timestamp)) {
-        return new Date(Number(timestamp))
+    if (parseFloat(timestamp) == timestamp) {
+        return new Date(parseFloat(timestamp))
     }
     const shortYearPattern = /^(\d{1,2})\/(\d{1,2})\/(\d{2})\s/
     if (shortYearPattern.test(timestamp)) {
@@ -245,7 +253,7 @@ export const UncompactNumber = (abbrNumber) => {
 }
 
 export const CompactNumber = (number) => {
-    return `${ZFormatUtils.compactNumber(Number(number))}`
+    return `${ZFormatUtils.compactNumber(number)}`
 }
 
 // xh xm xs
@@ -283,24 +291,23 @@ export const returnCenteredTextSpaces = (text) => {
     }
 
     const spaceWidth = (chatWidth - textWidth) / 2
-    const spaceBuilder = new Array(parseInt((spaceWidth / ZRenderLib.getStringWidth(" ")).toFixed(0) + 1)).join(" ")
+    const spaceBuilder = " ".repeat(parseInt((spaceWidth / ZRenderLib.getStringWidth(" ")).toFixed(0) + 1) - 1)
     return spaceBuilder
 }
 
 export const TitleCase = (newMessage) => {
-    return String(ZFormatUtils.titleCase(String(newMessage)))
+    return `${ZFormatUtils.titleCase(newMessage)}`
 }
 
 export const AlternatingCase = (text, firstCharacterUpperCase = true) => {
-    return text
-        .split('')
-        .map((char, index) => {
-            const shouldBeUpper = firstCharacterUpperCase
-                ? index % 2 == 0
-                : index % 2 != 0
-            return shouldBeUpper ? char.toUpperCase() : char.toLowerCase()
-        })
-        .join('')
+    let alternatingText = ""
+    for (let i = 0; i < text.length; i++) {
+        let shouldBeUpper = firstCharacterUpperCase
+            ? i % 2 == 0
+            : i % 2 != 0
+        alternatingText += shouldBeUpper ? text[i].toUpperCase() : text[i].toLowerCase()
+    }
+    return alternatingText
 }
 
 export const rarityColorMap = {
@@ -322,7 +329,10 @@ export const rarityToColor = (rarity) => {
 export const colorToRarity = (colorCode) => {
     if (!colorCode) return null
     const colorCodeU = `${colorCode}`.replace("§", "&").toLowerCase()
-    return Object.keys(rarityColorMap).find(rarity => rarityColorMap[rarity] == colorCodeU) ?? null
+    for (let rarity in rarityColorMap) {
+        if (rarityColorMap[rarity] == colorCodeU) return rarity
+    }
+    return null
 }
 
 export const isOnHypixel = () => {
@@ -344,7 +354,7 @@ export const colorArray = [
     {"ColorName": "purple", "ColorList": [118, 0, 188], "ColorCode": "§5", "RenderColor": ZRenderLib.DARK_PURPLE},
     {"ColorName": "black", "ColorList": [0, 0, 0], "ColorCode": "§8", "RenderColor": ZRenderLib.BLACK},
     {"ColorName": "gray", "ColorList": [85, 85, 85], "ColorCode": "§7", "RenderColor": ZRenderLib.GRAY},
-    {"ColorName": "white", "ColorList": [255, 255, 255], "ColorCode": "§f", "RenderColor": ZRenderLib.WHITE}
+    {"ColorName": "white", "ColorList": [255, 255, 255], "ColorCode": "§f", "RenderColor": ZRenderLib.WHITE},
 ]
 export const colorStringArray = [
     "§cRed",
@@ -357,11 +367,14 @@ export const colorStringArray = [
     "§5Purple",
     "§8Black",
     "§7Gray",
-    "§fWhite"
+    "§fWhite",
 ]
 
 export const GetColorIndexFromName = (colorName) => {
-    return colorArray.findIndex(color => color.ColorName == colorName)
+    for (let i = 0; i < colorArray.length; i++) {
+        if (colorArray[i].ColorName == colorName) return i
+    }
+    return -1
 }
 
 export const GetColorDataFromIndex = (colorIndex) => {
@@ -414,7 +427,7 @@ export const GetFormattedStringOrTextComponent = (value) => {
 }
 
 export const GetUnformattedScoreboardLines = () => {
-    return javaListToArray(ZCoreKt.getUnformattedScoreboardLines()).map(line => `${line}`)
+    return javaListToStringArray(ZCoreKt.getUnformattedScoreboardLines())
 }
 
 export const CheckIfOnIslandFromScoreboardLines = (scoreboardLines, islandName) => {
@@ -427,12 +440,16 @@ export const CheckIfOnIsland = (islandName) => {
 }
 
 export const GetServerPlayerList = () => {
-    return javaListToArray(ZCoreKt.getServerPlayerList()).map(entry => ({
-        playerObject: new PlayerMP(entry.remotePlayer),
-        uuid: `${entry.uuid}`,
-        username: `${entry.username}`,
-        usernameAndRank: `${entry.usernameAndRank}`,
-    }))
+    const playerList = []
+    javaListToArray(ZCoreKt.getServerPlayerList()).forEach(entry => {
+        playerList.push({
+            playerObject: new PlayerMP(entry.remotePlayer),
+            uuid: `${entry.uuid}`,
+            username: `${entry.username}`,
+            usernameAndRank: `${entry.usernameAndRank}`,
+        })
+    })
+    return playerList
 }
 
 export const NormalizePlayerUUID = (playerUUID) => {
@@ -466,7 +483,7 @@ export const CopyLockedFile = (sourcePathString, destinationPathString) => {
             count += destChannel.transferFrom(
                 sourceChannel,
                 count,
-                size - count
+                size - count,
             )
         }
     }
@@ -511,7 +528,10 @@ export const CopyFolderRecursive = (source, destination, exclusions = []) => {
             const relativePath = sourcePath.relativize(file)
             const destFile = destinationPath.resolve(relativePath)
             try {
-                if (exclusions.some((exclusion) => file.toString().endsWith(exclusion))) return
+                for (let i = 0; i < exclusions.length; i++) {
+                    let exclusion = exclusions[i]
+                    if (file.toString().endsWith(exclusion)) return
+                }
                 if (Files.isDirectory(file)) {
                     Files.createDirectories(destFile)
                     return
@@ -536,7 +556,9 @@ export const DeleteFolderRecursive = (folderPathString) => {
                 try {
                     if (file.isDirectory()) {
                         const childDeferred = DeleteFolderRecursive(file.getPath())
-                        if (childDeferred) hasDeferred = true
+                        if (childDeferred) {
+                            hasDeferred = true
+                        }
                     } else if (!file.delete()) {
                         file.deleteOnExit()
                         hasDeferred = true
@@ -784,7 +806,11 @@ export const setItemStackName = (itemStack, name) => {
     ZItemUtils.setItemStackName(itemStack, name)
 }
 export const getItemStackLore = (itemStack, formatted = true) => {
-    return javaListToArray(ZItemUtils.getItemStackLore(itemStack)).map(line => ktTextToString(line, formatted))
+    const itemLore = []
+    javaListToArray(ZItemUtils.getItemStackLore(itemStack)).forEach(line => {
+        itemLore.push(ktTextToString(line, formatted))
+    })
+    return itemLore
 }
 export const getCustomDataNBT = (item) => {
     return ZItemUtils.getCustomData(item)
@@ -1018,7 +1044,7 @@ export const isModLoaded = (modName) => {
     return ZCoreKt.isModLoaded(`${modName}`)
 }
 export const getInstalledModList = () => {
-    return javaListToArray(ZCoreKt.getInstalledModList()).map(id => `${id}`)
+    return javaListToStringArray(ZCoreKt.getInstalledModList())
 }
 export const getInstalledModVersion = (modID) => {
     const version = ZCoreKt.getInstalledModVersion(`${modID}`)
@@ -1338,7 +1364,9 @@ export class DataObject {
 const javaSetToSet = (set) => {
     const result = new Set()
     const it = set.iterator()
-    while (it.hasNext()) result.add(`${it.next()}`)
+    while (it.hasNext()) {
+        result.add(`${it.next()}`)
+    }
     return result
 }
 export const helmetNames = javaSetToSet(ZItemUtils.HELMET_NAMES)
@@ -1494,7 +1522,9 @@ export const GetTextWithBackgroundData = (textList, colorList) => {
         height,
         cornerRadius: 5,
         draw: (drawContext) => {
-            if (builtText == null) builtText = finalTextComponent.build()
+            if (builtText == null) {
+                builtText = finalTextComponent.build()
+            }
             ZRenderLib.drawRoundedRect(drawContext, 0, 0, longestLength, height, 5, colorList, ZRenderLib.FlattenRoundedRectCorner.NONE, 16)
             ZRenderLib.drawGUIText(drawContext, builtText, 3.5, 3.5, ZRenderLib.WHITE, 1, false, true, 512)
         },
@@ -1727,8 +1757,8 @@ export const isNumberAscending = (number) => {
     const str = number.toString()
     if (str.length < 2) return false
     for (let i = 1; i < str.length; i++) {
-        let prev = Number(str[i - 1])
-        let curr = Number(str[i])
+        let prev = parseInt(str[i - 1])
+        let curr = parseInt(str[i])
         if (curr != prev + 1) return false
     }
     return true
@@ -1738,18 +1768,26 @@ export const isNumberDescending = (number) => {
     const str = number.toString()
     if (str.length < 2) return false
     for (let i = 1; i < str.length; i++) {
-        let prev = Number(str[i - 1])
-        let curr = Number(str[i])
+        let prev = parseInt(str[i - 1])
+        let curr = parseInt(str[i])
         if (curr != prev - 1) return false
     }
     return true
 }
 
 export const listToLower = (list) => {
-    return list.map(item => item.toLowerCase())
+    const result = []
+    list.forEach(item => {
+        result.push(item.toLowerCase())
+    })
+    return result
 }
 export const listToUpper = (list) => {
-    return list.map(item => item.toUpperCase())
+    const result = []
+    list.forEach(item => {
+        result.push(item.toUpperCase())
+    })
+    return result
 }
 
 export const removeNullMapValues = (obj = {}) => {
@@ -1801,7 +1839,23 @@ const _GetPlayerAccountData = (playerDataToScan, callback) => {
             return
         }
 
-        const playerInfo = response.body ? JSON.parse(response.body) : null
+        if (response.status < 200 || response.status >= 300) {
+            callback(false, {
+                isError: true,
+                data: { errorMessage: `HTTP ${response.status}` },
+            })
+            return
+        }
+        let playerInfo = null
+        try {
+            playerInfo = response.body ? JSON.parse(response.body) : null
+        } catch (e) {
+            callback(false, {
+                isError: true,
+                data: { errorMessage: `Invalid response (HTTP ${response.status})` },
+            })
+            return
+        }
         if (isNullOrUndefined(playerInfo)) {
             callback(false, {
                 isNull: true,

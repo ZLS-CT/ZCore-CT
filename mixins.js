@@ -10,7 +10,9 @@ try {
     })
 
     inject.attach((itemStack, callbackInfo, tooltipList) => {
-        if (tooltipCallback != null) tooltipCallback(itemStack, tooltipList)
+        if (tooltipCallback != null) {
+            tooltipCallback(itemStack, tooltipList)
+        }
     })
 } catch (e) {
     const error = `[RegisterMixins] Error: ${JSON.stringify(e)} | ${e.stack}`
