@@ -1,6 +1,5 @@
 import * as ZRenderLib from "../ZRenderLib/index"
 import * as ZCoreCore from "./core"
-import * as Mixins from "./mixins"
 import { fetch } from "../ZRequest/fetch"
 
 export const GetJavaClass = (className) => {
@@ -8,8 +7,6 @@ export const GetJavaClass = (className) => {
 }
 
 const JavaString = GetJavaClass("java.lang.String")
-
-const mc = Client.getMinecraft()
 
 export const defaultHeaders = {
     "User-Agent": "Mozilla/5.0 (ZJS)",
@@ -660,62 +657,62 @@ export const getTag = (nbtCompound, type, key) => {
     return null
 }
 export const tagContainsKey = (nbtCompound, key, type = null) => {
-    return nbtCompound.contains(key)
+    return ZNBT.hasKey(normalizeTag(nbtCompound), key)
 }
 export const getTagList = (nbtCompound, key, type) => {
-    return nbtCompound.getList(key).orElse(null)
+    return ZNBT.getList(normalizeTag(nbtCompound), key)
 }
 export const getTagListCount = (nbtCompound) => {
-    return nbtCompound.size()
+    return ZNBT.getSize(normalizeTag(nbtCompound))
 }
 export const getTagListKeys = (nbtCompound) => {
-    return nbtCompound.keySet()
+    return ZNBT.getKeys(normalizeTag(nbtCompound))
 }
 export const getTagListEntries = (nbtCompound) => {
-    return nbtCompound.entrySet()
+    return ZNBT.getEntries(normalizeTag(nbtCompound))
 }
 export const getStringTagAt = (nbtCompound, index) => {
-    return nbtCompound.getString(index).orElse(null)
+    return ZNBT.getStringAt(normalizeTag(nbtCompound), index)
 }
 export const getCompoundTagAt = (nbtCompound, index) => {
-    return nbtCompound.getCompound(index).orElse(null)
+    return ZNBT.getCompoundAt(normalizeTag(nbtCompound), index)
 }
 
 export const getByteTag = (nbtCompound, key) => {
-    return nbtCompound.getByte(key).orElse(null)
+    return ZNBT.getByte(normalizeTag(nbtCompound), key)
 }
 export const getShortTag = (nbtCompound, key) => {
-    return nbtCompound.getShort(key).orElse(null)
+    return ZNBT.getShort(normalizeTag(nbtCompound), key)
 }
 export const getIntTag = (nbtCompound, key) => {
-    return nbtCompound.getInt(key).orElse(null)
+    return ZNBT.getInteger(normalizeTag(nbtCompound), key)
 }
 export const getLongTag = (nbtCompound, key) => {
-    return nbtCompound.getLong(key).orElse(null)
+    return ZNBT.getLong(normalizeTag(nbtCompound), key)
 }
 export const getFloatTag = (nbtCompound, key) => {
-    return nbtCompound.getFloat(key).orElse(null)
+    return ZNBT.getFloat(normalizeTag(nbtCompound), key)
 }
 export const getDoubleTag = (nbtCompound, key) => {
-    return nbtCompound.getDouble(key).orElse(null)
+    return ZNBT.getDouble(normalizeTag(nbtCompound), key)
 }
 export const getStringTag = (nbtCompound, key) => {
-    return nbtCompound.getString(key).orElse(null)
+    return ZNBT.getString(normalizeTag(nbtCompound), key)
 }
 export const getByteArrayTag = (nbtCompound, key) => {
-    return nbtCompound.getByteArray(key).orElse(null)
+    return ZNBT.getByteArray(normalizeTag(nbtCompound), key)
 }
 export const getIntArrayTag = (nbtCompound, key) => {
-    return nbtCompound.getIntArray(key).orElse(null)
+    return ZNBT.getIntArray(normalizeTag(nbtCompound), key)
 }
 export const getLongArrayTag = (nbtCompound, key) => {
-    return nbtCompound.getLongArray(key).orElse(null)
+    return ZNBT.getLongArray(normalizeTag(nbtCompound), key)
 }
 export const getBooleanTag = (nbtCompound, key) => {
-    return nbtCompound.getBoolean(key).orElse(null)
+    return ZNBT.getBoolean(normalizeTag(nbtCompound), key)
 }
 export const getCompoundTagTag = (nbtCompound, key) => {
-    return nbtCompound.get(key)
+    return ZNBT.getTag(normalizeTag(nbtCompound), key)
 }
 
 export const setTag = (nbtCompound, type, key, value) => {
@@ -747,54 +744,48 @@ export const setTag = (nbtCompound, type, key, value) => {
     return null
 }
 export const setByteTag = (nbtCompound, key, value) => {
-    return nbtCompound.putByte(key, value)
+    return ZNBT.setByte(normalizeTag(nbtCompound), key, value)
 }
 export const setShortTag = (nbtCompound, key, value) => {
-    return nbtCompound.putShort(key, value)
+    return ZNBT.setShort(normalizeTag(nbtCompound), key, value)
 }
 export const setIntTag = (nbtCompound, key, value) => {
-    return nbtCompound.putInt(key, value)
+    return ZNBT.setInteger(normalizeTag(nbtCompound), key, value)
 }
 export const setLongTag = (nbtCompound, key, value) => {
-    return nbtCompound.putLong(key, value)
+    return ZNBT.setLong(normalizeTag(nbtCompound), key, value)
 }
 export const setFloatTag = (nbtCompound, key, value) => {
-    return nbtCompound.putFloat(key, value)
+    return ZNBT.setFloat(normalizeTag(nbtCompound), key, value)
 }
 export const setDoubleTag = (nbtCompound, key, value) => {
-    return nbtCompound.putDouble(key, value)
+    return ZNBT.setDouble(normalizeTag(nbtCompound), key, value)
 }
 export const setStringTag = (nbtCompound, key, value) => {
-    return nbtCompound.putString(key, value)
+    return ZNBT.setString(normalizeTag(nbtCompound), key, value)
 }
 export const setByteArrayTag = (nbtCompound, key, value) => {
-    return nbtCompound.putByteArray(key, value)
+    return ZNBT.setByteArray(normalizeTag(nbtCompound), key, value)
 }
 export const setIntArrayTag = (nbtCompound, key, value) => {
-    return nbtCompound.putIntArray(key, value)
+    return ZNBT.setIntArray(normalizeTag(nbtCompound), key, value)
 }
 export const setLongArrayTag = (nbtCompound, key, value) => {
-    return nbtCompound.putLongArray(key, value)
+    return ZNBT.setLongArray(normalizeTag(nbtCompound), key, value)
 }
 export const setBooleanTag = (nbtCompound, key, value) => {
-    return nbtCompound.putBoolean(key, value)
+    return ZNBT.setBoolean(normalizeTag(nbtCompound), key, value)
 }
 export const setCompoundTagTag = (nbtCompound, key, value) => {
-    return nbtCompound.put(key, normalizeTag(value))
+    return ZNBT.setTag(normalizeTag(nbtCompound), key, normalizeTag(value))
 }
 
 export const normalizeTag = (value) => {
-    if (value instanceof NBTTagCompound) {
-        return value.mcValue
-    }
-    if (value instanceof Tag) {
-        return value
-    }
-    throw new Error(`Invalid tag type: ${typeof value}`)
+    return value instanceof NBTBase ? value.toMC() : value
 }
 
 export const removeTag = (nbtCompound, key) => {
-    return nbtCompound.remove(key)
+    return ZNBT.removeKey(normalizeTag(nbtCompound), key)
 }
 
 const ktTextToString = (text, formatted) => `${ZTextUtils.getText(text, !!formatted)}`
@@ -851,6 +842,14 @@ export const getItemStackRegistryName = (itemStack) => {
     return `${ZItemUtils.getItemStackRegistryName(itemStack)}`
 }
 
+export const getSkullTexture = (tagObject) => {
+    const owner = tagObject.SkullOwner
+    const textures = owner && owner.Properties && owner.Properties.textures
+    const first = textures && textures[0]
+    if (!first || !first.Value) return null
+    return first.Value
+}
+
 export const getCustomNBTTagFromNBTObject = (itemNBTObject, type, key) => {
     if (!itemNBTObject) return null
     if (!itemNBTObject.hasOwnProperty("ExtraAttributes")) return null
@@ -886,145 +885,8 @@ export const DrawItemOverlayRectangleJavaColor = (drawContext, x, y, z, javaColo
     DrawItemOverlayRectangle(drawContext, x, y, z, [javaColor.getRed(), javaColor.getGreen(), javaColor.getBlue(), javaColor.getAlpha()])
 }
 
-export const modernEntityClassNameMap = {
-    "class_1295": "EntityAreaEffectCloud",
-    "class_1303": "EntityExperienceOrb",
-    "class_1420": "EntityBat",
-    "class_1427": "EntityGolem",
-    "class_1428": "EntityChicken",
-    "class_1430": "EntityCow",
-    "class_10730": "EntityCow",
-    "class_1431": "EntityCod",
-    "class_1433": "EntityDolphin",
-    "class_1438": "EntityMooshroom",
-    "class_1439": "EntityIronGolem",
-    "class_1440": "EntityPanda",
-    "class_1451": "EntityCat",
-    "class_1452": "EntityPig",
-    "class_1453": "EntityParrot",
-    "class_1454": "EntityPufferfish",
-    "class_1456": "EntityPolarBear",
-    "class_1462": "EntitySalmon",
-    "class_1463": "EntityRabbit",
-    "class_1472": "EntitySheep",
-    "class_1473": "EntitySnowGolem",
-    "class_1474": "EntityTropicalFish",
-    "class_1477": "EntitySquid",
-    "class_1481": "EntityTurtle",
-    "class_1493": "EntityWolf",
-    "class_1495": "EntityDonkey",
-    "class_1498": "EntityHorse",
-    "class_1500": "EntityMule",
-    "class_1501": "EntityLlama",
-    "class_1506": "EntitySkeletonHorse",
-    "class_1507": "EntityZombieHorse",
-    "class_1510": "EntityEnderDragon",
-    "class_1511": "EntityEnderCrystal",
-    "class_1528": "EntityWither",
-    "class_1531": "EntityArmorStand",
-    "class_1532": "EntityLeashKnot",
-    "class_1533": "EntityItemFrame",
-    "class_1534": "EntityPainting",
-    "class_1536": "EntityFishingBobber",
-    "class_1538": "EntityLightningBolt",
-    "class_1540": "EntityFallingBlock",
-    "class_1541": "EntityTNT",
-    "class_1542": "EntityItem",
-    "class_1545": "EntityBlaze",
-    "class_1548": "EntityCreeper",
-    "class_1549": "EntityCaveSpider",
-    "class_1550": "EntityElderGuardian",
-    "class_1551": "EntityDrowned",
-    "class_1559": "EntityEndermite",
-    "class_1560": "EntityEnderman",
-    "class_1564": "EntityEvoker",
-    "class_1570": "EntityGiant",
-    "class_1571": "EntityGhast",
-    "class_1576": "EntityHusk",
-    "class_1577": "EntityGuardian",
-    "class_1581": "EntityIllusioner",
-    "class_1584": "EntityRavager",
-    "class_1589": "EntityMagmaCube",
-    "class_1590": "EntityZombifiedPiglin",
-    "class_1593": "EntityPhantom",
-    "class_1604": "EntityPillager",
-    "class_1606": "EntityShulker",
-    "class_1613": "EntitySkeleton",
-    "class_1614": "EntitySilverfish",
-    "class_1617": "EntitySpellcastingIllager",
-    "class_1621": "EntitySlime",
-    "class_1627": "EntityStray",
-    "class_1628": "EntitySpider",
-    "class_1632": "EntityVindicator",
-    "class_1634": "EntityVex",
-    "class_1639": "EntityWitherSkeleton",
-    "class_1640": "EntityWitch",
-    "class_1641": "EntityZombieVillager",
-    "class_1642": "EntityZombie",
-    "class_1646": "EntityVillager",
-    "class_1657": "EntityPlayer",
-    "class_1667": "EntityArrow",
-    "class_1669": "EntityEvokerFangs",
-    "class_1670": "EntityDragonFireball",
-    "class_1671": "EntityFireworkRocket",
-    "class_1672": "EntityEyeOfEnder",
-    "class_1673": "EntityLlamaSpit",
-    "class_1674": "EntityFireball",
-    "class_1677": "EntitySmallFireball",
-    "class_1678": "EntityShulkerBullet",
-    "class_1679": "EntitySpectralArrow",
-    "class_1680": "EntitySnowball",
-    "class_1681": "EntityEgg",
-    "class_1683": "EntityExperienceBottle",
-    "class_1684": "EntityEnderPearl",
-    "class_1685": "EntityTrident",
-    "class_1686": "EntityPotion",
-    "class_1687": "EntityWitherSkull",
-    "class_1690": "EntityBoat",
-    "class_1694": "EntityChestMinecart",
-    "class_1695": "EntityMinecart",
-    "class_1696": "EntityFurnaceMinecart",
-    "class_1697": "EntityCommandBlockMinecart",
-    "class_1699": "EntitySpawnerMinecart",
-    "class_1700": "EntityHopperMinecart",
-    "class_1701": "EntityTNTMinecart",
-    "class_3222": "EntityServerPlayer",
-    "class_3701": "EntityOcelot",
-    "class_3732": "EntityPatroller",
-    "class_3986": "EntityTraderLlama",
-    "class_3989": "EntityWanderingTrader",
-    "class_4019": "EntityFox",
-    "class_4466": "EntityBee",
-    "class_4760": "EntityHoglin",
-    "class_4836": "EntityPiglin",
-    "class_4985": "EntityStrider",
-    "class_5136": "EntityZoglin",
-    "class_5419": "EntityPiglinBrute",
-    "class_745": "EntityOtherPlayerMP",
-    "class_746": "EntityPlayerMP",
-    "class_5776": "EntityGlowSquid",
-    "class_12117": "EntityNautilus",
-    "class_12119": "EntityZombieNautilus",
-    "class_7689": "EntityCamel",
-    "class_12261": "EntityCamelHusk",
-    "class_9254": "EntityBogged",
-    "class_12263": "EntityParched",
-    "class_9069": "EntityArmadillo",
-    "class_6053": "EntityGoat",
-    "class_5762": "EntityAxolotl",
-    "class_7102": "EntityFrog",
-    "class_7298": "EntityAllay",
-    "class_11573": "EntityCopperGolem",
-    "class_8153": "EntitySniffer",
-    "class_8949": "EntityBreeze",
-    "class_10275": "EntityCreaking",
-    "class_7260": "EntityWarden",
-    "class_11187": "EntityHappyGhast",
-}
-
 export const GetModernEntityClassName = (entity) => {
-    const className = entity.getClassName()
-    return modernEntityClassNameMap[className] || className
+    return entity.getClassName()
 }
 
 export const modernitemIDToRegistryNameMap = javaToJS(ZItemUtils.MODERN_ITEM_ID_TO_REGISTRY_NAME)
@@ -1929,7 +1791,6 @@ register("worldUnload", () => { _unload() })
 register("gameUnload", () => {
     _unload()
     _isLoaded = false
-    Mixins.setTooltipCallback(null)
 })
 register("gameLoad", () => {
     _unload()
@@ -1972,9 +1833,8 @@ function RegisterCustomEvents() {
     renderItemTooltipTrigger = createSingletonTrigger("ZCore:RenderItemTooltip")
 }
 
-function RegisterMixins() {
-    Mixins.setTooltipCallback((itemStack, tooltipList) => {
-        // Prevents mixin from running when modules are unloaded
+function RegisterTooltipLines() {
+    register("itemTooltipLines", (itemStack, tooltipList) => {
         if (!isLoaded()) return
         renderItemTooltipTrigger.trigger(itemStack, tooltipList)
     })
@@ -2025,4 +1885,4 @@ export class SaveTracker {
 }
 
 RegisterCustomEvents()
-RegisterMixins()
+RegisterTooltipLines()
