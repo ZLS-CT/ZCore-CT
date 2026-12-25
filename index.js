@@ -6,6 +6,14 @@ export const GetJavaClass = (className) => {
     return Java.type(className)
 }
 
+export const KeepOnReload = (name, value) => {
+    try {
+        return keepOnReload(name, value)
+    } catch (e) {
+        return value
+    }
+}
+
 const JavaString = GetJavaClass("java.lang.String")
 
 export const defaultHeaders = {
@@ -91,10 +99,10 @@ export const PrettyNumber = (number, floor = false, decimalPlaces = 0) => {
 
 const dividerColorList = ["&c", "&6", "&e", "&a", "&b", "&a", "&e", "&6", "&c"]
 const dividerCharacters = "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklm"
-let localDivider = ""
+const dividerCache = {}
 export const GetDivider = (width = -1) => {
-    if (localDivider != "") return localDivider
     const chatWidth = (width == -1) ? ChatLib.getChatWidth() : width
+    if (dividerCache[chatWidth]) return dividerCache[chatWidth]
 
     const spaceWidth = ZRenderLib.getStringWidth(" ")
     const totalSpaces = Math.floor(chatWidth / spaceWidth)
@@ -440,7 +448,9 @@ export const GetServerPlayerList = () => {
     const playerList = []
     javaListToArray(ZCoreKt.getServerPlayerList()).forEach(entry => {
         playerList.push({
-            playerObject: new PlayerMP(entry.remotePlayer),
+            get playerObject() {
+                return new PlayerMP(entry.remotePlayer)
+            },
             uuid: `${entry.uuid}`,
             username: `${entry.username}`,
             usernameAndRank: `${entry.usernameAndRank}`,
@@ -468,12 +478,14 @@ export const CopyLockedFile = (sourcePathString, destinationPathString) => {
     const sourceFile = new JavaFile(sourcePath.toString())
     const destFile = new JavaFile(destinationPath.toString())
 
+    let fis = null
+    let fos = null
     try {
-        const fis = new FileInputStream(sourceFile)
+        fis = new FileInputStream(sourceFile)
         const sourceChannel = fis.getChannel()
-        const fos = new FileOutputStream(destFile)
+        fos = new FileOutputStream(destFile)
         const destChannel = fos.getChannel()
-        let  count = 0
+        let count = 0
         let size = sourceChannel.size()
 
         while (count < size) {
@@ -483,8 +495,12 @@ export const CopyLockedFile = (sourcePathString, destinationPathString) => {
                 size - count,
             )
         }
+    } catch (e) {
+        ChatDebug("§cError in CopyLockedFile", e, e.stack)
+    } finally {
+        if (fis) fis.close()
+        if (fos) fos.close()
     }
-    catch (e) { }
 }
 
 export const DeleteLockedFile = (filePathString) => {
@@ -564,15 +580,15 @@ export const DeleteFolderRecursive = (folderPathString) => {
                     ChatDebug("§cError #1 in DeleteFolderRecursive", e, e.stack)
                 }
             })
-            if (hasDeferred) {
+            if (hasDeferred || !folder.delete()) {
                 folder.deleteOnExit()
-                return
+                return true
             }
-            folder.delete()
         }
     } catch (e) {
         ChatDebug("§cError #2 in DeleteFolderRecursive", e, e.stack)
     }
+    return false
 }
 
 export const SplitStringOrTextComponentByNewline = (text) => {
@@ -892,6 +908,7 @@ export const GetModernEntityClassName = (entity) => {
 export const modernitemIDToRegistryNameMap = javaToJS(ZItemUtils.MODERN_ITEM_ID_TO_REGISTRY_NAME)
 
 export const GetModernitemIDRegistryName = (itemID) => {
+    if (`${itemID}`.startsWith("minecraft:")) return `${itemID}`
     return `${ZItemUtils.getModernItemIDRegistryName(itemID)}`
 }
 
@@ -913,42 +930,61 @@ export const getInstalledModVersion = (modID) => {
     return version == null ? null : `${version}`
 }
 
-const delayedCallbacks = Object.create(null)
+export const RunWithLock = (lock, callback) => {
+    lock.lock()
+    try {
+        return callback()
+    } finally {
+        lock.unlock()
+    }
+}
+
+const delayedCallbacks = KeepOnReload("delayedCallbacks", Object.create(null))
+const delayedCallbacksLock = KeepOnReload("delayedCallbacksLock", new (GetJavaClass("java.util.concurrent.locks.ReentrantLock"))())
+const DeleteDelayedCallbackEntry = (id, entry) => {
+    RunWithLock(delayedCallbacksLock, () => {
+        if (delayedCallbacks[id] == entry) {
+            delete delayedCallbacks[id]
+        }
+    })
+}
 register("step", () => {
     const now = Date.now()
-    for (let id in delayedCallbacks) {
-        let entry = delayedCallbacks[id]
-        if (!entry || !entry.active) continue
+    const callbackEntries = RunWithLock(delayedCallbacksLock, () => Object.entries(delayedCallbacks))
+    callbackEntries.forEach(([id, entry]) => {
+        if (!entry || !entry.active || delayedCallbacks[id] != entry) return
 
         if (now - entry.start >= entry.delay) {
             entry.active = false
+            entry.unloadTrigger.unregister()
             try {
                 entry.callback()
             } catch (e) {
                 ChatDebug(`DelayedCallback ${id} failed`, e, e.stack)
             }
-            delete delayedCallbacks[id]
+            if (!entry.active) {
+                DeleteDelayedCallbackEntry(id, entry)
+            }
         }
-    }
+    })
 }).setFps(20)
 
 export const StartDelayedCallback = (id, delayMs, callback) => {
-    const entry = delayedCallbacks[id]
-    const now = Date.now()
-    if (entry) {
-        entry.start = now
-        entry.delay = delayMs
-        entry.callback = callback
-        entry.active = true
-        return
-    }
-
-    delayedCallbacks[id] = {
-        start: now,
+    const entry = {
+        start: Date.now(),
         delay: delayMs,
         callback,
         active: true,
     }
+    entry.unloadTrigger = register("gameUnload", () => {
+        DeleteDelayedCallbackEntry(id, entry)
+    })
+    const oldEntry = RunWithLock(delayedCallbacksLock, () => {
+        const previousEntry = delayedCallbacks[id]
+        delayedCallbacks[id] = entry
+        return previousEntry
+    })
+    if (oldEntry) oldEntry.unloadTrigger.unregister()
 }
 export const DelayedCallbackExists = (id) => {
     const entry = delayedCallbacks[id]
@@ -957,7 +993,8 @@ export const DelayedCallbackExists = (id) => {
 export const DeleteDelayedCallback = (id) => {
     const entry = delayedCallbacks[id]
     if (!entry) return false
-    delete delayedCallbacks[id]
+    entry.unloadTrigger.unregister()
+    DeleteDelayedCallbackEntry(id, entry)
     return true
 }
 
@@ -1193,33 +1230,27 @@ export class LRUCacheList {
     }
 }
 
-const pathSymbol = Symbol("path")
+export const RegisterReloadSave = (callback) => {
+    try {
+        register("beforeReload", callback)
+    } catch (e) { }
+}
+
+const pathSymbol = KeepOnReload("pathSymbol", Symbol("path"))
 export class DataObject {
     constructor(moduleName, defaultObject = {}, filePath = ".data.json") {
-        this[pathSymbol] = [moduleName, filePath]
-        let data = FileLib.read(moduleName, filePath)
-        try {
-            data = data ? JSON.parse(data) : {}
-        } catch (e) {
-            console.error(e)
-            console.log(`[ZCore] Reset ${moduleName} to default data.`)
-            data = {}
-        }
-        Object.assign(this, defaultObject, data)
+        this[pathSymbol] = `${modulesFolderPath}/${moduleName}/${filePath}`
+        Object.assign(this, defaultObject, ReadJSONFile(this[pathSymbol]) || {})
     }
 
     save() {
-        FileLib.write(
-            this[pathSymbol][0],
-            this[pathSymbol][1],
-            JSON.stringify(this, null, 4),
-            true,
-        )
+        WriteFileAtomic(this[pathSymbol], JSON.stringify(this, null, 4))
     }
 
     autosave(interval = 5) {
         register("step", () => this.save()).setDelay(60 * interval)
         register("gameUnload", () => this.save())
+        RegisterReloadSave(() => this.save())
     }
 }
 
@@ -1404,7 +1435,7 @@ export const DrawTextWithBackground = (drawContext, text, startX, startY, zOffse
     ZRenderLib.drawRoundedRect(drawContext, startX, startY, scaledWidth, scaledHeight, 5, backgroundColorList, ZRenderLib.FlattenRoundedRectCorner.NONE, 16)
     ZRenderLib.drawGUIText(drawContext, text, startX + 3.5, startY + 3.5, ZRenderLib.WHITE, scale, false, true, 512)
 }
-const registeredNotifications = { registered: {}, sortedKeys: [], lastDrawn: null }
+const registeredNotifications = KeepOnReload("registeredNotifications", { registered: {}, sortedKeys: [], lastDrawn: null })
 export const RegisterNotification = (notificationKey, textList, options = {}) => {
     const notificationData = {
         textList,
@@ -1426,7 +1457,14 @@ export const RegisterNotification = (notificationKey, textList, options = {}) =>
     } else {
         notificationData.endingTime = null
     }
+    notificationData.unloadTrigger = register("gameUnload", () => {
+        if (registeredNotifications.registered[notificationKey] == notificationData) {
+            DeleteNotification(notificationKey)
+        }
+    })
+    const oldNotificationData = registeredNotifications.registered[notificationKey]
     registeredNotifications.registered[notificationKey] = notificationData
+    if (oldNotificationData) oldNotificationData.unloadTrigger.unregister()
     registeredNotifications.sortedKeys = Object.keys(registeredNotifications.registered).sort((a, b) => registeredNotifications.registered[b].priority - registeredNotifications.registered[a].priority)
 }
 export const IsNotificationRegistered = (notificationKey) => {
@@ -1434,24 +1472,31 @@ export const IsNotificationRegistered = (notificationKey) => {
 }
 export const DeleteNotification = (notificationKey) => {
     if (!registeredNotifications.registered[notificationKey]) return false
+    registeredNotifications.registered[notificationKey].unloadTrigger.unregister()
     delete registeredNotifications.registered[notificationKey]
+    if (registeredNotifications.lastDrawn == notificationKey) {
+        registeredNotifications.lastDrawn = null
+    }
     registeredNotifications.sortedKeys = Object.keys(registeredNotifications.registered).sort((a, b) => registeredNotifications.registered[b].priority - registeredNotifications.registered[a].priority)
     return true
 }
 export const UpdateNotificationData = (notificationKey, newTextList, newOptions = {}) => {
     if (!registeredNotifications.registered[notificationKey]) return false
     registeredNotifications.registered[notificationKey].textList = newTextList
-    registeredNotifications.registered[notificationKey].durationSeconds = newOptions.durationSeconds || registeredNotifications.registered[notificationKey].durationSeconds
-    registeredNotifications.registered[notificationKey].startX = newOptions.startX || registeredNotifications.registered[notificationKey].startX
-    registeredNotifications.registered[notificationKey].startY = newOptions.startY || registeredNotifications.registered[notificationKey].startY
-    registeredNotifications.registered[notificationKey].zOffset = newOptions.zOffset || registeredNotifications.registered[notificationKey].zOffset
-    registeredNotifications.registered[notificationKey].heightOffset = newOptions.heightOffset || registeredNotifications.registered[notificationKey].heightOffset
-    registeredNotifications.registered[notificationKey].widthOffset = newOptions.widthOffset || registeredNotifications.registered[notificationKey].widthOffset
-    registeredNotifications.registered[notificationKey].scale = newOptions.scale || registeredNotifications.registered[notificationKey].scale
-    registeredNotifications.registered[notificationKey].priority = newOptions.priority || registeredNotifications.registered[notificationKey].priority
-    registeredNotifications.registered[notificationKey].drawFunction = newOptions.drawFunction || registeredNotifications.registered[notificationKey].drawFunction
-    registeredNotifications.registered[notificationKey].centered = newOptions.centered || registeredNotifications.registered[notificationKey].centered
-    registeredNotifications.registered[notificationKey].expirySound = newOptions.expirySound || registeredNotifications.registered[notificationKey].expirySound
+    registeredNotifications.registered[notificationKey].durationSeconds = newOptions.durationSeconds ?? registeredNotifications.registered[notificationKey].durationSeconds
+    if (newOptions.durationSeconds != null) {
+        registeredNotifications.registered[notificationKey].endingTime = newOptions.durationSeconds == -1 ? null : Date.now() + (newOptions.durationSeconds * 1000)
+    }
+    registeredNotifications.registered[notificationKey].startX = newOptions.startX ?? registeredNotifications.registered[notificationKey].startX
+    registeredNotifications.registered[notificationKey].startY = newOptions.startY ?? registeredNotifications.registered[notificationKey].startY
+    registeredNotifications.registered[notificationKey].zOffset = newOptions.zOffset ?? registeredNotifications.registered[notificationKey].zOffset
+    registeredNotifications.registered[notificationKey].heightOffset = newOptions.heightOffset ?? registeredNotifications.registered[notificationKey].heightOffset
+    registeredNotifications.registered[notificationKey].widthOffset = newOptions.widthOffset ?? registeredNotifications.registered[notificationKey].widthOffset
+    registeredNotifications.registered[notificationKey].scale = newOptions.scale ?? registeredNotifications.registered[notificationKey].scale
+    registeredNotifications.registered[notificationKey].priority = newOptions.priority ?? registeredNotifications.registered[notificationKey].priority
+    registeredNotifications.registered[notificationKey].drawFunction = newOptions.drawFunction ?? registeredNotifications.registered[notificationKey].drawFunction
+    registeredNotifications.registered[notificationKey].centered = newOptions.centered ?? registeredNotifications.registered[notificationKey].centered
+    registeredNotifications.registered[notificationKey].expirySound = newOptions.expirySound ?? registeredNotifications.registered[notificationKey].expirySound
     registeredNotifications.registered[notificationKey].cachedData = null
     return true
 }
@@ -1492,6 +1537,7 @@ export const TryDrawNotifications = (drawContext, partialTicks) => {
             if (cachedData.expirySound) {
                 PlaySound(cachedData.expirySound)
             }
+            notificationData.unloadTrigger.unregister()
             delete registeredNotifications.registered[notificationKey]
             needsResort = true
             registeredNotifications.lastDrawn = null
@@ -1549,6 +1595,8 @@ export const DownloadFileFromUrl = (fileLink, outputFileName, outputFolder, call
     try {
         let url = new JavaURL(fileLink)
         let http = url.openConnection()
+        http.setConnectTimeout(10 * 1000)
+        http.setReadTimeout(30 * 1000)
         http.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
         let header = http.getHeaderFields()
 
@@ -1556,6 +1604,8 @@ export const DownloadFileFromUrl = (fileLink, outputFileName, outputFolder, call
             url = header.get("Location").get(0)
             url = new JavaURL(url)
             http = url.openConnection()
+            http.setConnectTimeout(10 * 1000)
+            http.setReadTimeout(30 * 1000)
             header = http.getHeaderFields()
         }
 
@@ -1573,16 +1623,14 @@ export const DownloadFileFromUrl = (fileLink, outputFileName, outputFolder, call
             while ((n = inputStream.read(buffer)) != -1) {
                 fileOutputStream.write(buffer, 0, n)
             }
-            if (callback) callback()
-        } catch (e) {
-            throw e
         } finally {
             if (inputStream) inputStream.close()
             if (fileOutputStream) fileOutputStream.close()
             if (http) http.disconnect()
         }
+        if (callback) callback()
     } catch (e) {
-        ChatDebug(`&cError in DownloadFileFromUrl: ${JSON.stringify(e)}`)
+        ChatDebug(`&cError in DownloadFileFromUrl: ${e}`)
     }
 }
 function isRedirected(headerList) {
@@ -1608,9 +1656,14 @@ export const GetAllFilesInDirectory = (directory) => {
     if (!Files.exists(dir) || !Files.isDirectory(dir)) return []
 
     const allFiles = []
-    Files.walk(dir).forEach((path) => {
-        allFiles.push(path)
-    })
+    const fileStream = Files.walk(dir)
+    try {
+        fileStream.forEach((path) => {
+            allFiles.push(path)
+        })
+    } finally {
+        fileStream.close()
+    }
 
     return allFiles
 }
@@ -1670,10 +1723,17 @@ export const removeEmptyMapValues = (obj = {}) => {
     return result
 }
 
-const playerAccountDataCache = new Map()
+const playerAccountDataCache = new (GetJavaClass("java.util.concurrent.ConcurrentHashMap"))()
 const GetPlayerAccountCacheKey = (playerDataToScan) => `${playerDataToScan}`.replaceAll("-", "").toLowerCase()
 const IsMojangAccountUUID = (uuid) => uuid.length != 32 || uuid[12] == "4"
-const _GetPlayerAccountData = (playerDataToScan, callback) => {
+const _GetPlayerAccountData = (playerDataToScan, onAccountData) => {
+    const callback = (success, playerData) => {
+        try {
+            onAccountData(success, playerData)
+        } catch (e) {
+            ChatDebug("&cError in GetPlayerAccountData callback", e, e.stack)
+        }
+    }
     const cacheKey = GetPlayerAccountCacheKey(playerDataToScan)
     const isUUID = cacheKey.length >= 32
     if (isUUID && !IsMojangAccountUUID(cacheKey)) {
@@ -1696,7 +1756,7 @@ const _GetPlayerAccountData = (playerDataToScan, callback) => {
     .then(response => {
         if (response.status == 204 || response.status == 404) {
             const result = { success: false, data: { isNotFound: true } }
-            playerAccountDataCache.set(cacheKey, result)
+            playerAccountDataCache.put(cacheKey, result)
             callback(result.success, result.data)
             return
         }
@@ -1739,7 +1799,7 @@ const _GetPlayerAccountData = (playerDataToScan, callback) => {
                 playerUsername: playerInfo["name"],
             },
         }
-        playerAccountDataCache.set(cacheKey, result)
+        playerAccountDataCache.put(cacheKey, result)
         callback(result.success, result.data)
     })
     .catch(e => {
@@ -1840,10 +1900,30 @@ function RegisterTooltipLines() {
     })
 }
 
-const saveLock = new (GetJavaClass("java.util.concurrent.locks.ReentrantLock"))()
+const saveLock = KeepOnReload("saveLock", new (GetJavaClass("java.util.concurrent.locks.ReentrantLock"))())
+export const KeepUnreadableFile = (filePath) => {
+    const keptFilePath = `${filePath}.${Date.now()}.corrupt`
+    try {
+        Files.move(Paths.get(filePath), Paths.get(keptFilePath))
+        console.log(`[ZCore] Couldn't read ${filePath}, kept it as ${keptFilePath}`)
+    } catch (e) {
+        console.error(e)
+    }
+}
+export const ReadJSONFile = (filePath) => {
+    if (!FileLib.exists(filePath)) return null
+    try {
+        const data = JSON.parse(`${FileLib.read(filePath)}`)
+        if (data != null) return data
+    } catch (e) {
+        console.error(e)
+    }
+    KeepUnreadableFile(filePath)
+    return null
+}
 export const WriteFileAtomic = (filePath, text) => {
-    const tempPath = `${filePath}.tmp`
-    FileLib.write(tempPath, text)
+    const tempPath = `${filePath}.${java.lang.Thread.currentThread().getId()}.tmp`
+    FileLib.write(tempPath, text, true)
     const source = Paths.get(tempPath)
     const target = Paths.get(filePath)
     try {
@@ -1854,12 +1934,7 @@ export const WriteFileAtomic = (filePath, text) => {
 }
 
 export const RunWithSaveLock = (callback) => {
-    saveLock.lock()
-    try {
-        return callback()
-    } finally {
-        saveLock.unlock()
-    }
+    return RunWithLock(saveLock, callback)
 }
 
 export class SaveTracker {
