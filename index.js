@@ -1370,14 +1370,19 @@ export const GetTextWithBackgroundData = (textList, colorList) => {
 
     let longestLength = 0
     let lineList = []
-    textList.forEach((line) => {
+    const lineIndexList = []
+    textList.forEach((line, index) => {
         let lineU = GetUnformattedStringOrTextComponent(line).trim()
         if (lineU == "") {
             lineList.push(line)
+            lineIndexList.push(index)
             return
         }
 
-        lineList.push(...SplitStringOrTextComponentByNewline(line))
+        SplitStringOrTextComponentByNewline(line).forEach(splitLine => {
+            lineList.push(splitLine)
+            lineIndexList.push(index)
+        })
     })
 
     lineList.forEach((line) => {
@@ -1414,6 +1419,7 @@ export const GetTextWithBackgroundData = (textList, colorList) => {
         width: longestLength,
         height,
         cornerRadius: 5,
+        getLineIndex: (y) => lineIndexList[Math.floor((y - 3.5) / 9)] ?? -1,
         draw: (drawContext) => {
             if (builtText == null) {
                 builtText = finalTextComponent.build()
